@@ -82,6 +82,8 @@ body.idle, body.idle * { cursor: none !important; }
   will-change: opacity;
 }
 .layer.show { opacity: 1; }
+/* A step by hand has a short fade */
+.photos.quick .layer { transition-duration: 0.3s; }
 
 .layer .backdrop {
   position: absolute;

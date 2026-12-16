@@ -24,6 +24,8 @@
   const SETTINGS_POLL = 60000;
   const WEATHER_POLL = 300000;
   const AWAKE_MS = 4000;
+  const REEL_MAX = 60;              // slide records kept for the step back
+  const DOUBLE_TAP_MS = 400;        // maximum time between the two taps of a double tap
 
   const state = {
     timeZone: browserZone(),
@@ -33,6 +35,9 @@
     hasSelectedAlbums: null,
     active: -1,          // index of the visible layer, -1 before the first slide
     timer: 0,
+    reel: [],            // photo lists of the slides shown, oldest first
+    at: -1,              // index in the reel of the visible slide
+    interval: DEFAULT_INTERVAL,   // seconds, from the last slide of the server
     busy: false,
     failures: 0,         // consecutive slides with no readable image
     offline: 0,          // consecutive failed slide requests
@@ -586,6 +591,8 @@
     // fade the current slide out (used when the rotation becomes empty)
     layers.forEach((l) => l.classList.remove("show"));
     state.active = -1;
+    state.reel.length = 0;
+    state.at = -1;
   }
 
   function decode(url) {
@@ -642,37 +649,44 @@
     state.timer = setTimeout(advance, Math.max(1, seconds) * 1000);
   }
 
-  async function advance() {
-    if (state.busy) return;
+  // Shows the next slide (dir 1) or the slide before (dir -1). A step by hand has a short fade.
+  // A step forward from the newest record draws a slide from the server.
+  async function advance(dir = 1, byHand = false) {
+    const at = state.at + dir;
+    if (state.busy || at < 0) return;
     state.busy = true;
     clearTimeout(state.timer);
     let next = DEFAULT_INTERVAL;
     try {
-      let slide;
-      try {
-        slide = await getJSON("/api/slide");
-        if (state.offline) setStatus("");
-        state.offline = 0;
-      } catch (e) {
-        // keep the current slide; back off and try again
-        next = OFFLINE_RETRY[Math.min(state.offline, OFFLINE_RETRY.length - 1)];
-        state.offline++;
-        setStatus("Offline");
-        console.warn("[frame] slide request failed:", e.message);
-        if (state.active < 0) showNote("loading");
-        return;
-      }
+      let list = state.reel[at];
+      const replay = Boolean(list);
+      if (!replay) {
+        let slide;
+        try {
+          slide = await getJSON("/api/slide");
+          if (state.offline) setStatus("");
+          state.offline = 0;
+        } catch (e) {
+          // keep the current slide; back off and try again
+          next = OFFLINE_RETRY[Math.min(state.offline, OFFLINE_RETRY.length - 1)];
+          state.offline++;
+          setStatus("Offline");
+          console.warn("[frame] slide request failed:", e.message);
+          if (state.active < 0) showNote("loading");
+          return;
+        }
 
-      const interval = Number(slide && slide.intervalSeconds) > 0 ? Number(slide.intervalSeconds) : DEFAULT_INTERVAL;
-      photos.classList.toggle("no-captions", slide && slide.showCaptions === false);
-      const list = (slide && Array.isArray(slide.photos) ? slide.photos : []).filter((p) => p && p.url).slice(0, 2);
+        state.interval = Number(slide && slide.intervalSeconds) > 0 ? Number(slide.intervalSeconds) : DEFAULT_INTERVAL;
+        photos.classList.toggle("no-captions", slide && slide.showCaptions === false);
+        list = (slide && Array.isArray(slide.photos) ? slide.photos : []).filter((p) => p && p.url).slice(0, 2);
 
-      if (!list.length) {
-        hideSlide();
-        showNote(state.hasSelectedAlbums === null ? "loading" : state.hasSelectedAlbums ? "waiting" : "empty");
-        state.failures = 0;
-        next = Math.min(interval, EMPTY_RECHECK);
-        return;
+        if (!list.length) {
+          hideSlide();
+          showNote(state.hasSelectedAlbums === null ? "loading" : state.hasSelectedAlbums ? "waiting" : "empty");
+          state.failures = 0;
+          next = Math.min(state.interval, EMPTY_RECHECK);
+          return;
+        }
       }
 
       const decoded = await Promise.all(list.map(async (p) => ({ p, img: await decode(p.url) })));
@@ -680,6 +694,13 @@
       const ok = decoded.filter((x) => x.img);
       decoded.filter((x) => !x.img).forEach((x) => console.warn("[frame] skipped unreadable image:", x.p.url));
 
+      if (!ok.length && replay) {
+        // No photo of this record is readable. The record goes and the visible slide stays.
+        state.reel.splice(at, 1);
+        if (dir < 0) state.at--;   // the visible record moves down one index
+        next = state.interval;
+        return;
+      }
       if (!ok.length) {
         state.failures++;
         // keep the current slide visible until a successor is ready; retry soon
@@ -689,6 +710,7 @@
       }
 
       state.failures = 0;
+      photos.classList.toggle("quick", byHand);
       const target = layers[state.active === 0 ? 1 : 0];
       target.textContent = "";
       target.appendChild(buildSlide(ok));
@@ -697,8 +719,10 @@
       target.classList.add("show");
       if (state.active >= 0) layers[state.active].classList.remove("show");
       state.active = layers.indexOf(target);
+      if (!replay && state.reel.push(list) > REEL_MAX) state.reel.shift();
+      state.at = replay ? at : state.reel.length - 1;
       showNote(null);
-      next = interval;
+      next = state.interval;
     } catch (e) {
       console.error("[frame] slideshow error:", e);
       next = 10;
@@ -707,6 +731,19 @@
       schedule(next);
     }
   }
+
+  /* ---------------- Double tap ---------------- */
+
+  // Two taps on the same half of the photo area: the right half steps forward, the left half steps back.
+  let tapTime = 0, tapDir = 0;
+  photos.addEventListener("click", (e) => {
+    const box = photos.getBoundingClientRect();
+    const dir = e.clientX < box.left + box.width / 2 ? -1 : 1;
+    const double = dir === tapDir && e.timeStamp - tapTime < DOUBLE_TAP_MS;
+    tapTime = e.timeStamp;
+    tapDir = double ? 0 : dir;
+    if (double) advance(dir, true);
+  });
 
   /* ---------------- Idle cursor ---------------- */
 
@@ -724,7 +761,8 @@
       else if (e.key === "Tab") { e.preventDefault(); $("weekSheetClose").focus(); } // only one control in the sheet
       return;
     }
-    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); advance(); }
+    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); advance(1, true); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); advance(-1, true); }
   });
 
   /* ---------------- Boot ---------------- */
