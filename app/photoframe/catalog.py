@@ -89,11 +89,25 @@ class Photo(object):
             return False
 
 
+def _starter_captions(directory):
+    """Optional captions.json maps exact starter filenames to local capture times and places."""
+    path = os.path.join(directory, "captions.json")
+    if os.path.islink(path) or not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as stream:
+            captions = json.loads(stream.read(1024 * 1024))
+        return captions if isinstance(captions, dict) else {}
+    except (OSError, ValueError, RecursionError):
+        return {}
+
+
 def starter_photos(directory, requested_id=None):
     """Small, unlisted rotation. Re-scan on demand so provisioning needs no restart."""
     photos = {}
     if os.path.islink(directory):
         return photos
+    captions = _starter_captions(directory)
     try:
         with os.scandir(directory) as entries:
             for entry in entries:
@@ -111,8 +125,13 @@ def starter_photos(directory, requested_id=None):
                     continue
                 if info:
                     mime, _, width, height = info
+                    caption = captions.get(entry.name)
+                    if not isinstance(caption, dict):
+                        caption = {}
                     photos[pid] = Photo(pid, entry.path, mime, width, height,
-                                        None, None, None, None, source="starter")
+                                        _lenient_time(caption.get("takenAt")),
+                                        _opt_str(caption.get("city")), _opt_str(caption.get("state")),
+                                        _opt_str(caption.get("country")), source="starter")
     except OSError:
         pass  # An unprovisioned frame has no starter directory.
     return photos

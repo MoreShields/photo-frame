@@ -82,6 +82,28 @@ class HttpTests(TempDirTestCase):
         photo.symlink_to(outside)
         self.assertEqual(self.request("GET", starter["url"])[0].status, 404)
 
+    def test_starter_captions_are_optional_and_local(self):
+        directory = Path(self.state_dir(), "starter-photos")
+        directory.mkdir()
+        (directory / "001.png").write_bytes(PNG_1PX)
+        path = directory / "captions.json"
+        path.write_text(json.dumps({"001.png": {"city": "Edmond", "state": "Oklahoma",
+                                               "country": "United States",
+                                               "takenAt": "2025-07-30T22:30:00-05:00"}}))
+        def caption():
+            photo, = self.json("GET", "/api/slide")[1]["photos"]
+            return photo["place"], photo["date"]
+
+        self.assertEqual(caption(), ("Edmond, OK", "2025-07-30"))
+        for invalid in ("{", "[]", '{"001.png": 1}', '{"001.png": {"takenAt": "bad"}}'):
+            path.write_text(invalid)
+            self.assertEqual(caption(), (None, None))
+        path.unlink()
+        outside = Path(self.tmp, "elsewhere.json")
+        outside.write_text('{"001.png": {"city": "Private"}}')
+        path.symlink_to(outside)
+        self.assertEqual(caption(), (None, None))
+
     def test_pages_and_static(self):
         for path, text in (("/", b"frame"), ("/settings", b"settings"), ("/static/css/app.css", b"body")):
             resp, data = self.request("GET", path)
