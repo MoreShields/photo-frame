@@ -68,6 +68,7 @@ import json
 import logging
 import mimetypes
 import os
+import platform
 import random
 import re
 import shutil
@@ -746,6 +747,19 @@ def _cover_route(path):
     return raw if raw and "/" not in raw else None
 
 
+def frame_version():
+    """A release can advance either component. Show the newer installed tag."""
+    extension = "/usr/lib/extension-release.d/extension-release.photo-frame-app"
+    try:
+        with open(extension, encoding="utf-8") as stream:
+            app = next((line.partition("=")[2].strip().strip('"') for line in stream
+                        if line.startswith("SYSEXT_VERSION_ID=")), "")
+        system = platform.freedesktop_os_release().get("IMAGE_VERSION", "")
+    except OSError:
+        return None
+    return max(app, system) or None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "PhotoFrame/0.1"
     sys_version = ""
@@ -982,7 +996,7 @@ class Handler(BaseHTTPRequestHandler):
                 state = client.recv(64).decode() or "unavailable"
         except (OSError, AttributeError):
             state = "unavailable"
-        self._send_json(200, {"state": state})
+        self._send_json(200, {"state": state, "version": frame_version()})
 
     def post_calendar(self, path):
         ok, body = self._read_json_write("calendar")

@@ -58,6 +58,15 @@ class HttpTests(TempDirTestCase):
         self.assertEqual(self.json("POST", "/api/update/resume", {}, headers)[0], 404)
         self.assertEqual(self.json("GET", "/api/update/status")[0], 200)
 
+    def test_update_version_tracks_either_component(self):
+        for app, system in [("20261216.060104", "20261216.054009"),
+                            ("20261216.054009", "20261216.060104")]:
+            with mock.patch("server.open", mock.mock_open(read_data=f'SYSEXT_VERSION_ID="{app}"\n')), \
+                    mock.patch("server.platform.freedesktop_os_release", return_value={"IMAGE_VERSION": system}):
+                status, data = self.json("GET", "/api/update/status")
+                self.assertEqual(status, 200)
+                self.assertEqual(data["version"], "20261216.060104")
+
     # -- pages and static --------------------------------------------------
     def test_starters_are_private_unlisted_and_rechecked(self):
         directory = Path(self.state_dir(), "starter-photos")

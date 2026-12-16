@@ -151,6 +151,24 @@ html { overscroll-behavior: none; }
   @keyframes sheet-in { from { transform: translateY(12%); opacity: .3; } }
 }
 
+#updates { display: flex; align-items: center; gap: .65rem; padding: 1rem 3px; }
+#updates svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.update-status-icon { flex: none; color: var(--muted); }
+#updates[data-state="current"] .update-status-icon,
+#updates[data-state="available"] .update-status-icon { color: var(--accent); }
+#updates[data-state$="_failed"] .update-status-icon { color: var(--error); }
+.update-info { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .8rem; }
+#updateVersion { font-weight: 550; font-variant-numeric: tabular-nums; }
+#updates .btn { display: grid; place-items: center; flex: 0 0 44px; padding: 0; }
+@media (max-width: 480px) {
+  #updates { gap: .45rem; }
+  .update-info { flex-direction: column; font-size: .9rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #updates[data-state="checking"] #updateCheck svg { animation: update-spin 1s linear infinite; }
+  @keyframes update-spin { to { transform: rotate(360deg); } }
+}
+
 .settings-share { display: flex; justify-content: flex-end; padding: 1rem 0; }
 .settings-qr {
   flex: none; width: clamp(116px, 14vw, 148px); aspect-ratio: 1; background-color: var(--accent);
