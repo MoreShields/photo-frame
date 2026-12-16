@@ -1,0 +1,86 @@
+# URL fields: slash and colon on the first view.
+# Units are CSS pixels at the panel height of 300 px. Each cell has a 5 px
+# margin in gtk.css, so keys are 70x58 with 10 px gaps. Rows are 800 wide.
+---
+margins: { top: 16, bottom: 12, side: 0 }
+outlines:
+    default: { width: 80, height: 68 }
+    punct:   { width: 112, height: 68 }
+    mod:     { width: 120, height: 68 }
+    view:    { width: 120, height: 68 }
+    space:   { width: 280, height: 68 }
+    enter:   { width: 160, height: 68 }
+
+views:
+    base:
+        - "q w e r t y u i o p"
+        - "a s d f g h j k l"
+        - "show_upper z x c v b n m BackSpace"
+        - "show_numbers / : space . Return"
+    upper:
+        - "Q W E R T Y U I O P"
+        - "A S D F G H J K L"
+        - "show_upper Z X C V B N M BackSpace"
+        - "show_numbers / : space . Return"
+    numbers:
+        - "1 2 3 4 5 6 7 8 9 0"
+        - "- / : ; ( ) $ & @ \""
+        - "show_symbols period comma ? ! ' BackSpace"
+        - "show_letters / : space . Return"
+    symbols:
+        - "[ ] { } # % ^ * + ="
+        - "_ \\ | ~ < > ` € £ ¥"
+        - "show_numbers_from_symbols period comma ? ! ' BackSpace"
+        - "show_letters / : space . Return"
+
+buttons:
+    show_upper:
+        action:
+            locking:
+                lock_view: "upper"
+                unlock_view: "base"
+        outline: "mod"
+        icon: "frame-key-shift"
+    BackSpace:
+        action: "erase"
+        outline: "mod"
+        icon: "frame-key-backspace"
+    show_numbers:
+        action:
+            set_view: "numbers"
+        outline: "view"
+        label: "123"
+    show_numbers_from_symbols:
+        action:
+            set_view: "numbers"
+        outline: "view"
+        label: "123"
+    show_symbols:
+        action:
+            set_view: "symbols"
+        outline: "view"
+        label: "#+="
+    show_letters:
+        action:
+            set_view: "base"
+        outline: "view"
+        label: "ABC"
+    period:
+        text: "."
+        outline: "punct"
+    comma:
+        text: ","
+        outline: "punct"
+    "?":
+        outline: "punct"
+    "!":
+        outline: "punct"
+    "'":
+        outline: "punct"
+    space:
+        text: " "
+        outline: "space"
+    Return:
+        keysym: "Return"
+        outline: "enter"
+        icon: "frame-key-enter"

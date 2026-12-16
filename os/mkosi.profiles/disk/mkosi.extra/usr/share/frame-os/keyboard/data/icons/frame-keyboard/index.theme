@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=frame-keyboard
+Comment=Key icons for the on-screen keyboard
+Inherits=hicolor
+Directories=24x24/actions
+
+# Fixed: GTK draws the icons at 24 px, not at the 16 px that squeekboard asks for.
+[24x24/actions]
+Size=24
+Context=Actions
+Type=Fixed

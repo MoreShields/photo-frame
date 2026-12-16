@@ -1,0 +1,22 @@
+#!/bin/sh
+# Boot health check of the frame OS. It decides if a new OS version is kept.
+# It checks the OS only. A bad app must not roll back the OS.
+set -eu
+
+fail() { echo "OS health check failed: $*" >&2; exit 1; }
+
+# Test hook: create this file to make the next trial boot fail.
+[ ! -e /var/lib/frame-os/force-health-fail ] || fail "test marker /var/lib/frame-os/force-health-fail exists"
+
+mountpoint -q /var || fail "/var is not mounted"
+systemctl is-active -q systemd-networkd.service || fail "systemd-networkd is not active"
+systemctl is-active -q ssh.service || fail "ssh.service is not active"
+
+# An installed app extension must merge. If it does not, this OS version is
+# not compatible with the app (for example a different Debian release).
+if [ -e /var/lib/extensions/photo-frame-app.raw ]; then
+    [ -e /usr/lib/extension-release.d/extension-release.photo-frame-app ] \
+        || fail "the app extension is installed but not merged"
+fi
+
+echo "OS health check passed"

@@ -1,0 +1,49 @@
+#!/bin/sh
+# Runs inside labwc: start kanshi (output scale), start the on-screen keyboard,
+# then start Chromium as one app window. labwc maximizes the window (rc.xml),
+# so it fills the screen and gets shorter while the keyboard shows.
+set -eu
+url="$1"
+
+# kanshi stays in operation. A screen that connects again starts with scale 1,
+# and kanshi sets the scale again.
+kanshi -c /usr/share/frame-os/kanshi/config &
+/usr/lib/frame-os/kiosk-keyboard &
+
+# Chromium keeps a lock on its profile (SingletonLock: host name and process
+# ID), and the lock stays when the frame stops. A lock with a different host
+# name (after frame-name) makes Chromium show "The profile appears to be in
+# use" in place of the app. frame-display.service is the only user of the
+# profile, so a lock that is found here is not in use.
+profile="$STATE_DIRECTORY/chromium"
+rm -f "$profile/SingletonLock" "$profile/SingletonCookie" "$profile/SingletonSocket"
+
+# --app: no tabs and no address bar. --kiosk is not used, because labwc shows
+# the keyboard layer below a full-screen window.
+# --force-app-mode: the menu on a long press has only the edit commands (cut,
+# copy, paste). It has no "open link in new tab or window" and no "Inspect".
+# --enable-wayland-ime, --wayland-text-input-version=3: send text field focus
+# to the keyboard.
+# --disable-pinch: no zoom by touch.
+# OverscrollHistoryNavigation (disabled): no back and forward by a swipe.
+# OverlayScrollbar: a thin scrollbar that shows only while the page scrolls,
+# as on a phone, in place of the desktop scrollbar with arrow buttons.
+# --hide-crash-restore-bubble: no "Restore pages?" message after a power loss.
+# /etc/chromium/policies/managed/frame-os.json stops the other browser
+# messages (save password, autofill, translate, permissions, downloads).
+exec chromium \
+    --app="$url" \
+    --force-app-mode \
+    --ozone-platform=wayland \
+    --enable-wayland-ime \
+    --wayland-text-input-version=3 \
+    --disable-pinch \
+    --user-data-dir="$profile" \
+    --no-first-run \
+    --noerrdialogs \
+    --hide-crash-restore-bubble \
+    --disable-features=Translate,MediaRouter,OverscrollHistoryNavigation \
+    --enable-features=OverlayScrollbar \
+    --disable-component-update \
+    --password-store=basic \
+    --check-for-update-interval=31536000

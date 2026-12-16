@@ -1,0 +1,30 @@
+{
+  "PasswordManagerEnabled": false,
+  "PasswordLeakDetectionEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "AutofillSettings": [
+    {
+      "url_pattern": "*",
+      "blocked_types": [
+        "all"
+      ]
+    }
+  ],
+  "TranslateEnabled": false,
+  "SpellcheckEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "PromotionsEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "BackgroundModeEnabled": false,
+  "DefaultNotificationsSetting": 2,
+  "DefaultGeolocationSetting": 2,
+  "DefaultPopupsSetting": 2,
+  "AudioCaptureAllowed": false,
+  "VideoCaptureAllowed": false,
+  "DownloadRestrictions": 3,
+  "PrintingEnabled": false,
+  "AllowFileSelectionDialogs": false
+}

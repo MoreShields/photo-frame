@@ -1,0 +1,14 @@
+[Unit]
+Description=Check and install signed photo frame releases
+After=systemd-sysext.service photo-frame-app-start.service frame-os-health.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I -u /usr/lib/frame-os/update.py
+Restart=on-failure
+RestartSec=10
+StateDirectory=frame-update
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

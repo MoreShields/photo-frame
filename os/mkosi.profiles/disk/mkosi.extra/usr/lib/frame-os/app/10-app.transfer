@@ -1,0 +1,17 @@
+# Photo frame app as a system extension. Versions are kept in
+# /var/lib/extensions.d. The link /var/lib/extensions/photo-frame-app.raw
+# selects the one that systemd-sysext merges.
+[Transfer]
+
+[Source]
+Type=regular-file
+Path=/usr/lib/frame-os/bundled
+MatchPattern=photo-frame-app_@v.raw.xz
+
+[Target]
+Type=regular-file
+Path=/var/lib/extensions.d
+MatchPattern=photo-frame-app_@v.raw
+Mode=0444
+InstancesMax=2
+CurrentSymlink=/var/lib/extensions/photo-frame-app.raw

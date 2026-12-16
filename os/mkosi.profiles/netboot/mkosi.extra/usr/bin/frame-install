@@ -1,0 +1,42 @@
+#!/bin/sh
+# Write the frame OS disk image to the internal eMMC and make it the first
+# firmware boot entry. ERASES THE WHOLE DEVICE.
+# Runs only from the network-booted RAM image.
+# Usage: frame-install --yes URL [DEVICE]
+#   URL     the zstd-compressed disk image, for example http://<server>:8080/disk/photo-frame.raw.zst
+#   DEVICE  default /dev/mmcblk0
+set -eu
+
+die() { echo "error: $*" >&2; exit 1; }
+
+[ "${1:-}" = --yes ] || die "this erases the target device. Usage: frame-install --yes URL [DEVICE]"
+url="${2:?usage: frame-install --yes URL [DEVICE]}"
+dev="${3:-/dev/mmcblk0}"
+
+[ -b "$dev" ] || die "$dev is not a block device"
+case "$(findmnt -no FSTYPE /)" in
+    rootfs|tmpfs|ramfs) ;;
+    *) die "the root file system is on a disk. Run this from the network boot image." ;;
+esac
+[ -d /sys/firmware/efi ] || die "not booted in UEFI mode"
+
+echo "Erasing $dev"
+wipefs --all --force "$dev" >/dev/null
+blkdiscard --force "$dev" 2>/dev/null || echo "note: discard not supported, continuing"
+
+echo "Writing $url to $dev"
+curl --fail --silent --show-error --location "$url" | zstd --decompress --stdout \
+    | dd of="$dev" bs=4M iflag=fullblock conv=fsync status=progress
+blockdev --rereadpt "$dev"
+udevadm settle
+
+esp=/dev/disk/by-partlabel/esp
+[ -b "$esp" ] || die "no partition with label esp on $dev after the write"
+mnt="$(mktemp -d)"
+mount -o umask=0077 "$esp" "$mnt"
+trap 'umount "$mnt"; rmdir "$mnt"' EXIT
+ls "$mnt"/EFI/Linux/
+# Copies systemd-boot and puts a "Linux Boot Manager" entry first in BootOrder.
+bootctl --esp-path="$mnt" install --graceful
+
+echo "Installed. The first boot from $dev creates the /var partition. Reboot with: systemctl reboot"

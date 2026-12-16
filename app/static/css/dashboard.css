@@ -1,0 +1,968 @@
+/* Photo frame dashboard.
+ * Reference layout (display.md) at 1920×1080: bottom 220 px calendar strip, 16:9 photo area
+ * in the upper right (~1529×860), clock + weather in the remaining left column.
+ * Everything is sized in "design pixels" (--u) so the same layout scales to other screens. */
+
+:root {
+  -webkit-tap-highlight-color: transparent;
+  --bg: #0b0d10;
+  --panel: rgba(255, 255, 255, 0.045);
+  --line: rgba(255, 255, 255, 0.1);
+  --text: #e8ebf0;
+  --text-2: #c3c9d2;
+  --muted: #8a93a0;
+  --faint: #5d6570;
+  --accent: #7fb0ff;
+  --accent-bg: rgba(79, 142, 247, 0.12);
+  --accent-line: rgba(79, 142, 247, 0.35);
+
+  --font: "Avenir Next", "Segoe UI", "Roboto", "Helvetica Neue", system-ui, sans-serif;
+  --font-cond: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", var(--font);
+
+  /* one design pixel, limited by both height and width */
+  --u: min(calc(100vh / 1080), calc(100vw / 1640));
+  --strip-h: calc(220 * var(--u));
+  --side-min: calc(380 * var(--u));
+  --full-h: 100vh;
+  --photo-h: calc(100vh - var(--strip-h));
+  --photo-w: min(calc(var(--photo-h) * 16 / 9), calc(100vw - var(--side-min)));
+  --fade: 1.6s;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --u: min(calc(100dvh / 1080), calc(100vw / 1640));
+    --full-h: 100dvh;
+    --photo-h: calc(100dvh - var(--strip-h));
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+body.idle, body.idle * { cursor: none !important; }
+
+.frame {
+  position: relative;
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr) var(--photo-w);
+  grid-template-rows: var(--photo-h) var(--strip-h);
+  grid-template-areas:
+    "side photos"
+    "weeks weeks";
+}
+
+/* ---------- Photos ---------- */
+
+.photos {
+  grid-area: photos;
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  container-type: size;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--fade) ease-in-out;
+  will-change: opacity;
+}
+.layer.show { opacity: 1; }
+
+.layer .backdrop {
+  position: absolute;
+  inset: calc(-60 * var(--u));
+  background-size: cover;
+  background-position: center;
+  filter: blur(calc(36 * var(--u))) brightness(0.48) saturate(1.1);
+  transform: scale(1.05);
+}
+
+.layer .row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(12 * var(--u));
+  container-type: size;
+}
+.row.n1 { --maxw: 100cqw; }
+.row.n2 { --maxw: calc((100cqw - 12 * var(--u)) / 2); }
+
+.fig {
+  position: relative;
+  flex: none;
+  margin: 0;
+  /* preserve the whole image: fit by width or height, whichever binds */
+  width: min(var(--maxw), calc(100cqh * var(--r, 1.5)));
+  aspect-ratio: var(--r, 1.5);
+  overflow: hidden;
+  box-shadow: 0 calc(8 * var(--u)) calc(40 * var(--u)) rgba(0, 0, 0, 0.45);
+}
+.fig img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(44 * var(--u)) calc(20 * var(--u)) calc(14 * var(--u));
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0));
+  line-height: 1.25;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.cap .place {
+  display: block;
+  font-family: var(--font-cond);
+  font-size: calc(23 * var(--u));
+  font-weight: 500;
+  color: #fff;
+}
+.cap .date {
+  display: block;
+  font-size: calc(16 * var(--u));
+  color: #d0d4da;
+}
+.no-captions .cap { display: none; }
+
+/* Quiet messages inside the photo area: loading, empty rotation, nothing readable */
+.photo-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: calc(10 * var(--u));
+  text-align: center;
+  padding: calc(40 * var(--u));
+  color: var(--muted);
+  font-size: calc(22 * var(--u));
+  transition: opacity 0.8s ease;
+}
+.photo-note[hidden] { display: grid; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.8s ease, visibility 0s 0.8s; }
+.photo-note strong {
+  display: block;
+  font-weight: 500;
+  color: var(--text-2);
+  font-size: calc(28 * var(--u));
+}
+.photo-note .frame-glyph {
+  justify-self: center;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  margin-bottom: calc(6 * var(--u));
+  color: var(--faint);
+}
+.photo-note.loading .frame-glyph { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.35; } }
+
+/* ---------- Left column ---------- */
+
+.side {
+  grid-area: side;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(34 * var(--u)) calc(30 * var(--u)) calc(18 * var(--u)) calc(36 * var(--u));
+  overflow: hidden;
+}
+
+.clock-time {
+  display: flex;
+  align-items: baseline;
+  gap: calc(8 * var(--u));
+  font-size: calc(96 * var(--u));
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  white-space: nowrap;
+}
+.clock-time .ampm {
+  font-size: calc(30 * var(--u));
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.clock-date {
+  margin-top: calc(10 * var(--u));
+  font-size: calc(26 * var(--u));
+  line-height: 1.25;
+  color: var(--text-2);
+  text-wrap: balance;
+}
+
+.weather {
+  margin-top: calc(40 * var(--u));
+  min-height: 0;
+}
+.wx-now {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+}
+.wx-icon { display: inline-flex; }
+.wx-icon svg { width: calc(68 * var(--u)); height: calc(68 * var(--u)); }
+.wx-temp {
+  font-size: calc(76 * var(--u));
+  line-height: 1;
+  font-weight: 300;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.wx-desc {
+  margin-top: calc(10 * var(--u));
+  font-size: calc(24 * var(--u));
+  color: var(--text-2);
+}
+.wx-meta {
+  margin-top: calc(4 * var(--u));
+  font-size: calc(18 * var(--u));
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-days {
+  list-style: none;
+  margin: calc(26 * var(--u)) 0 0;
+  padding: calc(14 * var(--u)) 0 0;
+  border-top: 1px solid var(--line);
+}
+.wx-day {
+  display: grid;
+  grid-template-columns: calc(66 * var(--u)) calc(36 * var(--u)) 1fr auto;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  font-size: calc(21 * var(--u));
+  line-height: calc(40 * var(--u));
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.wx-day .d { color: var(--muted); }
+.wx-day svg { width: calc(28 * var(--u)); height: calc(28 * var(--u)); display: block; }
+.wx-day .pop { font-size: calc(16 * var(--u)); color: #8fb7e6; }
+.wx-day .hl { text-align: right; white-space: nowrap; }
+.wx-day .lo { color: var(--muted); margin-left: calc(8 * var(--u)); }
+
+.side-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(6 * var(--u)) calc(10 * var(--u));
+  font-size: calc(15 * var(--u));
+  color: var(--faint);
+}
+.side-foot .place {
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status { color: #c9a25a; }
+.status::before {
+  content: "";
+  display: inline-block;
+  width: calc(7 * var(--u));
+  height: calc(7 * var(--u));
+  margin-right: calc(6 * var(--u));
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+/* ---------- Four-week strip ---------- */
+
+.weeks {
+  grid-area: weeks;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(14 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(12 * var(--u));
+  min-height: 0;
+}
+.wk {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(9 * var(--u)) calc(14 * var(--u));
+  background: var(--panel);
+  border-radius: calc(14 * var(--u));
+  overflow: hidden;
+}
+.wk.current {
+  background: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.wk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  padding-bottom: calc(6 * var(--u));
+  margin-bottom: calc(6 * var(--u));
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.wk-range { font-size: calc(20 * var(--u)); color: #fff; }
+.wk-sub {
+  font-size: calc(13 * var(--u));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wk.current .wk-sub { color: var(--accent); }
+.wk-list { list-style: none; margin: 0; padding: 0; }
+.ev {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  font-size: calc(18 * var(--u));
+  line-height: calc(29 * var(--u));
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.ev .dots { flex: none; display: inline-flex; gap: calc(3 * var(--u)); width: calc(21 * var(--u)); }
+.ev .dot { flex: none; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; }
+.ev .when { flex: none; min-width: calc(60 * var(--u)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ev .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ev .time { flex: none; font-size: calc(15 * var(--u)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ev.today .title { color: #fff; }
+.ev.today .when { color: var(--accent); }
+.wk-more {
+  font-size: calc(16 * var(--u));
+  line-height: calc(29 * var(--u));
+  color: var(--faint);
+}
+
+/* Each week opens the full-week sheet */
+.wk {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.wk:active { background: rgba(255, 255, 255, 0.09); transform: scale(0.985); }
+.wk.current:active { background: rgba(79, 142, 247, 0.2); }
+.wk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Full-week sheet ---------- */
+
+.week-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: calc(40 * var(--u));
+  background: rgba(4, 5, 7, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: sheet-fade 0.2s ease-out;
+}
+.week-sheet[hidden] { display: none; }
+@keyframes sheet-fade { from { opacity: 0; } }
+
+.sheet-card {
+  display: flex;
+  flex-direction: column;
+  width: min(calc(1100 * var(--u)), 100%);
+  max-height: 100%;
+  background: #14171c;
+  border-radius: calc(22 * var(--u));
+  box-shadow: inset 0 0 0 1px var(--line), 0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(20 * var(--u));
+  padding: calc(26 * var(--u)) calc(26 * var(--u)) calc(18 * var(--u)) calc(36 * var(--u));
+  border-bottom: 1px solid var(--line);
+}
+.sheet-title {
+  margin: 0;
+  font-size: calc(38 * var(--u));
+  font-weight: 400;
+  line-height: 1.1;
+  color: #fff;
+}
+.sheet-sub {
+  display: block;
+  margin-top: calc(4 * var(--u));
+  font-size: calc(15 * var(--u));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.sheet-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(48px, calc(64 * var(--u)));
+  height: max(48px, calc(64 * var(--u)));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.sheet-close:active { background: rgba(255, 255, 255, 0.16); }
+.sheet-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sheet-close svg { width: 45%; height: 45%; }
+
+.sheet-days {
+  list-style: none;
+  margin: 0;
+  padding: calc(8 * var(--u)) calc(36 * var(--u)) calc(28 * var(--u));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.sheet-days::-webkit-scrollbar { display: none; }
+.sd {
+  display: grid;
+  grid-template-columns: calc(230 * var(--u)) minmax(0, 1fr);
+  gap: calc(20 * var(--u));
+  padding: calc(16 * var(--u)) 0;
+  border-bottom: 1px solid var(--line);
+}
+.sd:last-child { border-bottom: 0; }
+.sd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(10 * var(--u));
+  font-size: calc(24 * var(--u));
+  line-height: calc(40 * var(--u));
+  color: var(--text-2);
+}
+.sd-tag {
+  font-size: calc(13 * var(--u));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.sd.today .sd-head { color: #fff; }
+.sd.past { opacity: 0.45; }
+.sd-list { list-style: none; margin: 0; padding: 0; }
+.sev {
+  display: flex;
+  align-items: baseline;
+  gap: calc(14 * var(--u));
+  font-size: calc(24 * var(--u));
+  line-height: calc(40 * var(--u));
+  color: var(--text);
+}
+.sev .dots { flex: none; display: inline-flex; gap: calc(4 * var(--u)); width: calc(30 * var(--u)); align-self: center; }
+.sev .dot { flex: none; width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; }
+.sev-time { flex: none; min-width: calc(100 * var(--u)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.sev-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.sev-span {
+  display: block;
+  font-size: calc(17 * var(--u));
+  line-height: 1.3;
+  color: var(--muted);
+}
+.sd-empty { font-size: calc(20 * var(--u)); line-height: calc(40 * var(--u)); color: var(--faint); }
+
+/* ---------- Views: html[data-view] places the same panels in one of six layouts ---------- */
+
+/* Photo: the slideshow fills the screen */
+
+html[data-view="photo"] {
+  --strip-h: 0px;
+  --photo-w: 100vw;
+}
+html[data-view="photo"] .weeks { display: none; }
+
+/* A change of view by the radial menu: the photo area, the clock panel and the agenda glide to
+   their new places and change size. The week strip and the month grid fade below the photo area. */
+.photos { view-transition-name: photos; }
+.side { view-transition-name: side; }
+.agenda { view-transition-name: agenda; }
+.frame::view-transition-group(*) { animation-duration: 0.3s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+.frame::view-transition-old(*),
+.frame::view-transition-new(*) { animation-duration: 0.3s; }
+/* The photo fills its area all the way, with no stretch. The new picture comes fast on top
+   of the old one, because the two do not align during the move. */
+.frame::view-transition-old(photos),
+.frame::view-transition-new(photos) { height: 100%; object-fit: cover; mix-blend-mode: normal; }
+.frame::view-transition-image-pair(photos) { overflow: clip; }
+.frame::view-transition-old(photos) { animation: none; }
+.frame::view-transition-new(photos) { animation: sheet-fade 0.15s both; }
+/* Text keeps its size, at the top left of the moving area */
+.frame::view-transition-old(side),
+.frame::view-transition-new(side),
+.frame::view-transition-old(agenda),
+.frame::view-transition-new(agenda) { height: 100%; object-fit: none; object-position: 0 0; }
+/* The blur of the Glance card would show as a bare rectangle while the card fades */
+.frame::view-transition-group(agenda) { backdrop-filter: none; }
+
+/* The clock panel and the agenda in a view that does not show them, and an agenda with no
+   event: an empty box out of the layout, with no part in the move. The box stays because the
+   browser stops a move in which a moving panel loses its box. */
+html[data-view="photo"] .side,
+html:is([data-view="photo"], [data-view="dashboard"], [data-view="month"]) .agenda,
+html[data-view] .agenda.none {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  visibility: hidden;
+  view-transition-name: none;
+}
+
+/* ---------- Agenda: the next events, for Glance, Bar and Rail ---------- */
+
+.agenda, .month { display: none; min-width: 0; min-height: 0; }
+.agenda { grid-area: agenda; cursor: pointer; }
+.month { grid-area: month; }
+.agenda:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ag-list { position: relative; list-style: none; margin: 0; padding: 0; }
+.ag-list .cut { display: none; }
+.ag-next, .ag-day {
+  font-size: calc(14 * var(--u));
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ag-next, .ag-day.today { color: var(--accent); }
+.ag-when { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ag-d + .ag-t { margin-left: 0.35em; }
+.ag-more { font-size: calc(16 * var(--u)); color: var(--faint); }
+.ag-more:empty { display: none; }
+
+/* ---------- Month grid: five weeks, this week first ---------- */
+
+.month {
+  flex-direction: column;
+  padding: calc(26 * var(--u)) calc(24 * var(--u)) calc(20 * var(--u)) calc(26 * var(--u));
+}
+.month-head {
+  margin: 0 0 calc(10 * var(--u));
+  font-size: calc(42 * var(--u));
+  font-weight: 300;
+  line-height: 1.1;
+  color: #fff;
+}
+.month-dow, .month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: calc(8 * var(--u));
+}
+.month-dow {
+  margin-bottom: calc(8 * var(--u));
+  font-size: calc(14 * var(--u));
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.month-dow span { padding-left: calc(10 * var(--u)); }
+.month-dow .now { color: var(--accent); }
+.month-grid { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(5, minmax(0, 1fr)); }
+.md {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: var(--panel);
+  overflow: hidden;
+  cursor: pointer;
+}
+.md:active { background: rgba(255, 255, 255, 0.09); }
+.md:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.md.today { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.md.past { opacity: 0.45; }
+.md-num { font-size: calc(24 * var(--u)); line-height: 1.15; color: #fff; }
+.md-num .mo { margin-right: 0.3em; font-size: calc(17 * var(--u)); color: var(--muted); }
+.md.today .md-num { font-weight: 600; color: var(--accent); }
+.md-ev { gap: calc(6 * var(--u)); font-size: calc(17 * var(--u)); line-height: calc(22 * var(--u)); }
+.md-ev .dots { width: auto; }
+.md-ev .dot { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
+/* An event of more than one day: a band in the color of its calendar */
+.md-bar {
+  flex: none;
+  margin: 0 calc(-10 * var(--u));
+  padding: 0 calc(10 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
+  color: #dbe8ff;
+  white-space: nowrap;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c, var(--accent)) 28%, transparent);
+}
+.md-more { font-size: calc(15 * var(--u)); line-height: calc(22 * var(--u)); color: var(--faint); }
+
+/* ---------- Views for a landscape screen. Other shapes keep the stacked dashboard. ---------- */
+
+@media not all and (max-aspect-ratio: 5/4) {
+
+  /* Nothing scrolls on a landscape screen. With no browser pan, a held finger stays with the radial menu. */
+  .frame { touch-action: none; }
+
+  /* Small weather block: icon, temperature, then the text at the side */
+  html:is([data-view="rail"], [data-view="month"]) .weather {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: calc(16 * var(--u));
+    margin-top: calc(26 * var(--u));
+  }
+  html:is([data-view="rail"], [data-view="month"]) .wx-icon svg { width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
+  html:is([data-view="rail"], [data-view="month"]) .wx-temp { font-size: calc(58 * var(--u)); }
+  html:is([data-view="glance"], [data-view="bar"], [data-view="rail"], [data-view="month"]) .wx-desc { margin-top: 0; }
+  html:is([data-view="glance"], [data-view="bar"], [data-view="rail"], [data-view="month"]) :is(.wx-wind, .side-foot, .weeks) { display: none; }
+
+  /* ----- Glance: the clock, weather and next events are on the full-screen photo ----- */
+
+  html[data-view="glance"] { --strip-h: 0px; --photo-w: 100vw; }
+  /* Keeps the text legible on a bright photo */
+  html[data-view="glance"] .photos::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 42%;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.74), rgba(0, 0, 0, 0));
+    pointer-events: none;
+  }
+  /* The caption is at the top of the photo, clear of the clock and the card */
+  html[data-view="glance"] .cap {
+    top: 0;
+    bottom: auto;
+    padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(44 * var(--u));
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0));
+  }
+  html[data-view="glance"] .side {
+    position: absolute;
+    grid-area: auto;
+    left: calc(52 * var(--u));
+    bottom: calc(44 * var(--u));
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-items: center;
+    gap: calc(14 * var(--u)) calc(22 * var(--u));
+    padding: 0;
+    overflow: visible;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+  }
+  html[data-view="glance"] :is(.clock, .weather) { display: contents; }
+  html[data-view="glance"] .clock-time { grid-column: 1 / -1; font-size: calc(132 * var(--u)); }
+  html[data-view="glance"] .clock-time .ampm { color: rgba(255, 255, 255, 0.75); }
+  html[data-view="glance"] .clock-date { margin: 0; font-size: calc(30 * var(--u)); color: #fff; white-space: nowrap; }
+  html[data-view="glance"] .wx-now { gap: calc(8 * var(--u)); }
+  html[data-view="glance"] .wx-icon svg { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
+  html[data-view="glance"] .wx-temp { font-size: calc(30 * var(--u)); font-weight: 400; }
+  html[data-view="glance"] :is(.wx-text, .wx-days, .weather.none .wx-now) { display: none; }
+
+  html[data-view="glance"] .agenda {
+    position: absolute;
+    grid-area: auto;
+    right: calc(44 * var(--u));
+    bottom: calc(44 * var(--u));
+    display: block;
+    width: calc(520 * var(--u));
+    padding: calc(18 * var(--u)) calc(26 * var(--u));
+    border-radius: calc(22 * var(--u));
+    background: rgba(10, 12, 16, 0.55);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+  html[data-view="glance"] :is(.ag-day, .ag-more, .ag-ev:not(.n2)) { display: none; }
+  html[data-view="glance"] .ag-ev { font-size: calc(22 * var(--u)); line-height: calc(38 * var(--u)); }
+  html[data-view="glance"] .ag-ev.n1 { font-size: calc(32 * var(--u)); line-height: calc(50 * var(--u)); color: #fff; }
+  html[data-view="glance"] .ag-ev.n1 .ag-when { font-size: calc(24 * var(--u)); color: var(--text-2); }
+  html[data-view="glance"] .ag-ev.n1 .dot { width: calc(13 * var(--u)); height: calc(13 * var(--u)); }
+  html[data-view="glance"] .ag-ev.n2:not(.n1) { margin-top: calc(8 * var(--u)); padding-top: calc(8 * var(--u)); border-top: 1px solid var(--line); }
+  /* The day is not necessary for an event of today, nor "All day" for a later day */
+  html[data-view="glance"] .ag-ev.today .ag-d,
+  html[data-view="glance"] .ag-ev:not(.today) .allday { display: none; }
+  html[data-view="glance"] .ag-ev.today .ag-t { margin-left: 0; }
+
+  /* ----- Bar: the photo has the full width; one bar holds the clock, weather and four events ----- */
+
+  html[data-view="bar"] .frame {
+    grid-template: "photos photos" minmax(0, 1fr) "side agenda" calc(108 * var(--u)) / auto minmax(0, 1fr);
+  }
+  html[data-view="bar"] .side {
+    flex-direction: row;
+    align-items: center;
+    gap: calc(24 * var(--u));
+    padding: 0 0 0 calc(30 * var(--u));
+  }
+  html[data-view="bar"] .clock { display: flex; align-items: center; gap: calc(20 * var(--u)); }
+  html[data-view="bar"] .clock-time { font-size: calc(60 * var(--u)); }
+  html[data-view="bar"] .clock-time .ampm { font-size: calc(22 * var(--u)); }
+  html[data-view="bar"] .clock-date { max-width: calc(150 * var(--u)); margin: 0; font-size: calc(20 * var(--u)); line-height: 1.3; }
+  html[data-view="bar"] .weather {
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--u));
+    margin: 0;
+    padding-left: calc(24 * var(--u));
+    border-left: 1px solid var(--line);
+  }
+  html[data-view="bar"] .wx-now { gap: calc(10 * var(--u)); }
+  html[data-view="bar"] .wx-icon svg { width: calc(46 * var(--u)); height: calc(46 * var(--u)); }
+  html[data-view="bar"] .wx-temp { font-size: calc(44 * var(--u)); }
+  html[data-view="bar"] .wx-text { white-space: nowrap; }
+  html[data-view="bar"] .wx-desc { font-size: calc(18 * var(--u)); }
+  html[data-view="bar"] .wx-meta { margin: 0; font-size: calc(16 * var(--u)); }
+  html[data-view="bar"] .wx-days { display: none; }
+
+  html[data-view="bar"] .agenda {
+    display: flex;
+    align-items: center;
+    padding: 0 calc(30 * var(--u)) 0 calc(24 * var(--u));
+  }
+  html[data-view="bar"] .ag-list { display: flex; flex: 1 1 auto; gap: calc(12 * var(--u)); min-width: 0; }
+  html[data-view="bar"] :is(.ag-next, .ag-day, .ag-more, .ag-ev:not(.n4), .allday) { display: none; }
+  /* A chip: the day and time above the title */
+  html[data-view="bar"] .ag-ev {
+    flex: 0 1 25%;
+    min-width: 0;
+    display: grid;
+    grid-template: "dots when" auto "title title" auto / auto minmax(0, 1fr);
+    gap: 0 calc(8 * var(--u));
+    padding: calc(11 * var(--u)) calc(16 * var(--u));
+    border-radius: calc(12 * var(--u));
+    background: var(--panel);
+    line-height: 1.3;
+  }
+  html[data-view="bar"] .ag-ev.today { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  html[data-view="bar"] .ag-ev .dots { grid-area: dots; width: auto; }
+  html[data-view="bar"] .ag-when { grid-area: when; font-size: calc(15 * var(--u)); }
+  html[data-view="bar"] .ag-ev.today .ag-when { color: var(--accent); }
+  html[data-view="bar"] .ag-ev .title { grid-area: title; font-size: calc(21 * var(--u)); }
+
+  /* ----- Rail: the photo has the full height, up to 4:3; one rail holds the other panels ----- */
+
+  html[data-view="rail"] { --photo-w: min(calc(var(--full-h) * 4 / 3), calc(100vw - var(--side-min))); }
+  html[data-view="rail"] .frame {
+    grid-template: "photos side" auto "photos agenda" minmax(0, 1fr) / var(--photo-w) minmax(0, 1fr);
+  }
+  html[data-view="rail"] .side { padding: calc(36 * var(--u)) calc(30 * var(--u)) 0; }
+  html[data-view="rail"] .clock-time { font-size: calc(92 * var(--u)); }
+  html[data-view="rail"] .clock-date { font-size: calc(25 * var(--u)); }
+  html[data-view="rail"] .wx-desc { font-size: calc(21 * var(--u)); }
+  html[data-view="rail"] .wx-meta { margin-top: calc(2 * var(--u)); font-size: calc(17 * var(--u)); }
+  /* The next four days, one small card for each */
+  html[data-view="rail"] .wx-days {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: calc(8 * var(--u));
+    margin-top: calc(18 * var(--u));
+    padding: 0;
+    border: 0;
+  }
+  html[data-view="rail"] .wx-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(2 * var(--u));
+    padding: calc(8 * var(--u)) 0;
+    font-size: calc(17 * var(--u));
+    line-height: 1.3;
+    border-radius: calc(10 * var(--u));
+    background: var(--panel);
+  }
+  html[data-view="rail"] :is(.wx-day:first-child, .wx-day .pop) { display: none; }
+
+  html[data-view="rail"] .agenda {
+    display: flex;
+    flex-direction: column;
+    margin: calc(22 * var(--u)) calc(30 * var(--u)) 0;
+    padding: calc(4 * var(--u)) 0 calc(18 * var(--u));
+    border-top: 1px solid var(--line);
+  }
+  html[data-view="rail"] .ag-list { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  html[data-view="rail"] :is(.ag-next, .ag-d) { display: none; }
+  html[data-view="rail"] .ag-day { padding-top: calc(14 * var(--u)); }
+  html[data-view="rail"] .ag-ev { font-size: calc(22 * var(--u)); line-height: calc(38 * var(--u)); }
+  html[data-view="rail"] .ag-when { font-size: calc(18 * var(--u)); }
+  html[data-view="rail"] .ag-t { margin-left: 0; }
+  html[data-view="rail"] .ag-more { flex: none; padding-top: calc(10 * var(--u)); }
+
+  /* ----- Month: the photo, clock and weather in one column; five weeks in the other ----- */
+
+  html[data-view="month"] .frame {
+    grid-template: "photos month" minmax(0, 1fr) "side month" auto / calc(440 * var(--u)) minmax(0, 1fr);
+  }
+  html[data-view="month"] .side { padding: calc(26 * var(--u)) calc(30 * var(--u)) calc(30 * var(--u)); }
+  html[data-view="month"] .clock-time { font-size: calc(84 * var(--u)); }
+  html[data-view="month"] .clock-date { font-size: calc(24 * var(--u)); }
+  html[data-view="month"] .wx-desc { font-size: calc(20 * var(--u)); }
+  html[data-view="month"] .wx-meta { margin-top: calc(2 * var(--u)); font-size: calc(17 * var(--u)); }
+  html[data-view="month"] .wx-days { display: none; }
+  html[data-view="month"] .month { display: flex; }
+
+  /* The old text of a panel goes before the new text comes, so the two are not legible at the
+     same time. Other screen shapes have the same panel in each view, so there it does not fade. */
+  .frame::view-transition-old(side),
+  .frame::view-transition-old(agenda) { animation-duration: 0.1s; }
+  .frame::view-transition-new(side),
+  .frame::view-transition-new(agenda) { animation-duration: 0.2s; animation-delay: 0.1s; }
+}
+
+/* ---------- Radial menu ---------- */
+
+/* A long press opens the radial menu, not a text selection or an image drag */
+.frame { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fig img { -webkit-user-drag: none; }
+
+.radial {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  animation: sheet-fade 0.14s ease-out;
+}
+.radial[hidden] { display: none; }
+.radial-ring {
+  position: absolute;
+  width: var(--radial-size);
+  height: var(--radial-size);
+  margin: calc(var(--radial-size) / -2) 0 0 calc(var(--radial-size) / -2);
+  animation: radial-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes radial-in { from { transform: scale(0.82); opacity: 0; } }
+.radial-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(10, 12, 16, 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-mask: radial-gradient(circle, transparent var(--radial-hole), #000 calc(var(--radial-hole) + 1px));
+  mask: radial-gradient(circle, transparent var(--radial-hole), #000 calc(var(--radial-hole) + 1px));
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+}
+.radial svg { position: relative; display: block; overflow: visible; }
+
+.slice path {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: var(--line);
+  stroke-width: 1;
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+.slice-icon {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slice text {
+  fill: var(--text-2);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+}
+.slice.current .slice-icon { stroke: var(--accent); }
+.slice.current text { fill: var(--accent); }
+.slice.pick path { fill: rgba(79, 142, 247, 0.3); stroke: var(--accent); }
+.slice.pick .slice-icon { stroke: #fff; }
+.slice.pick text { fill: #fff; }
+
+/* Shows where the finger is, relative to the press point */
+.knob {
+  fill: rgba(255, 255, 255, 0.16);
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 1.5;
+}
+.knob.out { fill: rgba(127, 176, 255, 0.35); stroke: var(--accent); }
+
+/* ---------- Other shapes ---------- */
+
+/* Portrait screens and narrow windows: photo on top, clock/weather row, 2×2 weeks; page scrolls */
+@media (max-aspect-ratio: 5/4) {
+  :root {
+    --u: calc(100vw / 1080);
+    --photo-w: 100vw;
+    --photo-h: calc(100vw * 9 / 16);
+  }
+  html, body { overflow: auto; height: auto; min-height: 100%; }
+  .frame {
+    height: auto;
+    min-height: 100vh;
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--photo-h) auto 1fr;
+    grid-template-areas: "photos" "side" "weeks";
+  }
+  .side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "clock weather" "foot foot";
+    gap: calc(24 * var(--u)) calc(56 * var(--u));
+    padding: calc(44 * var(--u)) calc(44 * var(--u)) calc(20 * var(--u));
+  }
+  .clock { grid-area: clock; }
+  .weather { grid-area: weather; margin-top: 0; }
+  .side-foot { grid-area: foot; }
+  .weeks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: calc(12 * var(--u)) calc(28 * var(--u)) calc(36 * var(--u));
+    gap: calc(18 * var(--u));
+  }
+  .wk { padding: calc(14 * var(--u)) calc(18 * var(--u)); }
+  .sd { grid-template-columns: 1fr; gap: calc(4 * var(--u)); }
+  html[data-view="photo"] { --photo-h: 100dvh; }
+}
+
+/* Small phones: scale up the design pixel so text stays legible */
+@media (max-aspect-ratio: 5/4) and (max-width: 720px) {
+  :root { --u: calc(100vw / 500); }
+  .side { grid-template-columns: 1fr; grid-template-areas: "clock" "weather" "foot"; }
+  .weeks { grid-template-columns: 1fr; }
+  .clock-time { font-size: calc(100 * var(--u)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --fade: 0.4s; }
+  .photo-note.loading .frame-glyph { animation: none; }
+  .week-sheet { animation: none; }
+  .wk { transition: none; }
+  .wk:active { transform: none; }
+  .radial, .radial-ring { animation: none; }
+}
+
+/* No pull-to-refresh, and no browser back or forward by a sideways swipe. */
+html, body { overscroll-behavior: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  html::view-transition-old(root) { animation: sheet-out .2s ease-in both; z-index: 1; }
+  @keyframes sheet-out { to { transform: translateY(12%); opacity: 0; } }
+}

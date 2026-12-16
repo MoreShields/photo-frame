@@ -1,0 +1,17 @@
+# Use the saved frame name (frame-name) as the host name before the network
+# starts, so DHCP and mDNS use it from the first packet.
+[Unit]
+Description=Apply the frame name
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/frame-os
+Before=systemd-networkd.service systemd-resolved.service shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/var/lib/frame-os/name
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/frame-name --apply
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,15 @@
+# Every wired Ethernet port gets an address by DHCP.
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes
+# Answer for <host name>.local on this network.
+MulticastDNS=yes
+
+[DHCPv4]
+# Send the hostname so the DHCP server can register it.
+SendHostname=yes
+# Keep the name of the frame. Do not take a host name from the DHCP server.
+UseHostname=no

@@ -1,0 +1,92 @@
+name: Frame release
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Build a full release first, then use app for portal-only changes
+        required: true
+        type: choice
+        options: [full, app]
+
+permissions:
+  contents: read
+concurrency:
+  group: frame-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'MoreShields/photo-frame'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r app/portal-requirements.txt -r app/icloud-requirements.txt
+          python3 -m unittest discover -s app/tests
+          python3 -m unittest discover -s os/tests
+      - id: version
+        run: echo "version=$(date -u +%Y%m%d.%H%M%S)" >> "$GITHUB_OUTPUT"
+      - name: Build without operator credentials
+        env:
+          FRAME_IMAGE_VERSION: ${{ steps.version.outputs.version }}
+          FRAME_PUBLIC_BUILD: '1'
+          KIND: ${{ inputs.kind }}
+        run: os/build.sh "$KIND"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payloads
+          path: os/out/sysupdate/photo-frame*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: payloads
+          path: payloads
+      - name: Sign the release
+        env:
+          SIGNING_KEY: ${{ secrets.FRAME_RELEASE_KEY }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/release.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          extra=()
+          if [[ "$KIND" == app ]]; then
+            curl -fsSL --proto '=https' --max-filesize 8192 -o previous.signed \
+              "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/frame.signed"
+            extra=(--previous previous.signed)
+          fi
+          python3 os/release.py payloads "$VERSION" "$key" "${extra[@]}"
+      - name: Publish after all assets upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "Photo frame $VERSION" --generate-notes payloads/frame.signed \
+            "payloads/photo-frame-app_$VERSION.raw.xz"
+          if [[ -f "payloads/photo-frame_$VERSION.efi" ]]; then
+            gh release upload "v$VERSION" "payloads/photo-frame_$VERSION.efi" \
+              "payloads/photo-frame_$VERSION.root.raw.xz"
+          fi
+          gh release edit "v$VERSION" --draft=false --latest

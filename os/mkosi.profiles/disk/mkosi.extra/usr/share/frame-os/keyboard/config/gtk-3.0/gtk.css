@@ -1,0 +1,87 @@
+/* On-screen keyboard style. The colours come from the settings page
+ * (app/static/css/settings.css, light scheme): paper, ink, line, accent.
+ * The layout units are CSS pixels, so sizes here are CSS pixels too. */
+
+@define-color paper #faf9f6;
+@define-color ink #252721;
+@define-color muted #62655c;
+@define-color line #d7d9cf;
+@define-color tray #e6e7df;
+@define-color mod #d3d5ca;
+@define-color pressed #c8cbbe;
+@define-color accent #405741;
+@define-color accent_pressed #2f4231;
+
+sq_view {
+    background: @tray;
+    box-shadow: inset 0 1px 0 0 @line;
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 24px;
+}
+
+sq_button {
+    margin: 5px;
+    border: none;
+    border-radius: 9px;
+    color: @ink;
+    background: @paper;
+    box-shadow: 0 1px 0 0 alpha(@ink, 0.22);
+    font-weight: normal;
+}
+
+sq_button:active {
+    background: @pressed;
+    box-shadow: none;
+}
+
+/* Shift, backspace and the view keys */
+sq_button.mod,
+sq_button.view {
+    background: @mod;
+}
+
+sq_button.mod:active,
+sq_button.view:active {
+    background: @paper;
+}
+
+sq_button.view {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+/* Shift for one letter, then locked for all letters */
+sq_button.latched {
+    background: @paper;
+    color: @accent;
+    box-shadow: inset 0 0 0 2px @accent;
+}
+
+sq_button.locked {
+    background: @accent;
+    color: @paper;
+}
+
+#Return {
+    background: @accent;
+    color: @paper;
+}
+
+#Return:active {
+    background: @accent_pressed;
+}
+
+/* The number pad: digits are larger, the edit keys look like the letter layout */
+sq_view.number sq_button,
+sq_view.digits sq_button,
+sq_view.phone sq_button,
+sq_view.pin sq_button {
+    font-size: 28px;
+}
+
+sq_view.number #BackSpace,
+sq_view.digits #BackSpace,
+sq_view.phone #BackSpace,
+sq_view.pin #BackSpace {
+    background: @mod;
+}

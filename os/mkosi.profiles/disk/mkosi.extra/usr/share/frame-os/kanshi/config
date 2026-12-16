@@ -1,0 +1,6 @@
+# Output settings for the kiosk display. kanshi applies them when the kiosk
+# starts and each time a screen connects.
+# The panel is 2880x1800 at about 16 inches. Scale 2 gives 1440x900 CSS pixels.
+profile {
+	output * scale 2
+}

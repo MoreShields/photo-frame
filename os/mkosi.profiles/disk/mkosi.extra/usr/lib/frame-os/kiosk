@@ -1,0 +1,17 @@
+#!/bin/sh
+# Show the frame app on the local screen. labwc runs kiosk-browser and stops
+# when kiosk-browser (Chromium) stops. Then the service restarts.
+set -eu
+url=http://127.0.0.1:8080/
+
+# Wait for the app, which starts from its system extension.
+i=0
+until curl -sf -o /dev/null "$url"; do
+    i=$((i + 1))
+    [ "$i" -lt 120 ] || { echo "error: app not ready at $url" >&2; exit 1; }
+    sleep 1
+done
+
+# The frame-blank cursor theme is transparent. Touch is the input.
+export XCURSOR_THEME=frame-blank
+exec labwc -C /usr/share/frame-os/labwc -S "/usr/lib/frame-os/kiosk-browser $url"

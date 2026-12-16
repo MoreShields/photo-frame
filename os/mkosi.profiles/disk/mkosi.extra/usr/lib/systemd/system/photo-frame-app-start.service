@@ -1,0 +1,13 @@
+# systemd-sysext merges the app after the boot units are selected, so the
+# app's own multi-user.target link has no effect at boot. This starts it.
+[Unit]
+Description=Start the photo frame app from its system extension
+After=systemd-sysext.service
+ConditionPathExists=/usr/lib/systemd/system/photo-frame.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block start photo-frame.service
+
+[Install]
+WantedBy=multi-user.target

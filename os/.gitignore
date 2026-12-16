@@ -1,0 +1,4 @@
+# Operator SSH key and SSH host key for local builds.
+/local/
+# Build output.
+/out/

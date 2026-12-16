@@ -1,0 +1,22 @@
+# Every Wi-Fi interface gets an address by DHCP. iwd connects the interface to
+# a network first (settings page of the app).
+[Match]
+Type=wlan
+
+[Network]
+DHCP=yes
+# The carrier drops for a moment when iwd moves to a different access point.
+IgnoreCarrierLoss=3s
+# Answer for <host name>.local on this network.
+MulticastDNS=yes
+
+[DHCPv4]
+# Send the hostname so the DHCP server can register it.
+SendHostname=yes
+# Keep the name of the frame. Do not take a host name from the DHCP server.
+UseHostname=no
+# Wired Ethernet (metric 1024) has priority when the two are connected.
+RouteMetric=2048
+
+[IPv6AcceptRA]
+RouteMetric=2048

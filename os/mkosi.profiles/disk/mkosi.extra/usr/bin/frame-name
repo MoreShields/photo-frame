@@ -1,0 +1,56 @@
+#!/bin/sh
+# Show or set the name of this frame. The name is the host name: the frame
+# answers at <name>.local (mDNS) and sends the name to the DHCP server.
+# The name is kept in /var, so OS and app updates do not change it. A frame
+# with no saved name uses the host name of the OS image.
+# Usage: frame-name           show the name
+#        frame-name NAME      save the name and use it immediately
+#        frame-name --apply   use the saved name (frame-name.service, at boot)
+set -eu
+file=/var/lib/frame-os/name
+current=/proc/sys/kernel/hostname
+
+die() { echo "error: $*" >&2; exit 1; }
+
+# One DNS label: a-z, 0-9 and "-", 1 to 63 characters, no "-" at the ends.
+valid() {
+    case "$1" in
+        ""|-*|*-|*[!a-z0-9-]*) return 1 ;;
+    esac
+    [ "${#1}" -le 63 ]
+}
+
+mode="${1:-}"
+case "$mode" in
+    "")
+        cat "$current"
+        exit 0
+        ;;
+    --apply)
+        [ -s "$file" ] || exit 0
+        name="$(cat "$file")"
+        valid "$name" || die "the name in $file is not valid"
+        ;;
+    *)
+        [ "$#" -eq 1 ] || die "usage: frame-name [NAME]"
+        name="$1"
+        valid "$name" || die "use 1 to 63 characters from a-z, 0-9 and '-', with no '-' at the start or the end"
+        # Two frames with one name make the QR code of a frame open the other frame.
+        if [ "$name" != "$(cat "$current")" ] \
+            && resolvectl query --protocol=mdns --cache=no "$name.local" >/dev/null 2>&1; then
+            die "$name.local is in use on this network. Give each frame a different name."
+        fi
+        mkdir -p "${file%/*}"
+        printf '%s\n' "$name" > "$file.new"
+        mv "$file.new" "$file"
+        ;;
+esac
+
+# systemd-resolved sees the new host name and answers for <name>.local.
+printf '%s' "$name" > "$current"
+
+if [ "$mode" != --apply ]; then
+    echo "Name: $name"
+    echo "Settings: http://$name.local:8080/settings"
+    echo "The DHCP server gets the name at the next restart."
+fi

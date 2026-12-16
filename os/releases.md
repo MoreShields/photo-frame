@@ -1,0 +1,27 @@
+# Internet updates
+
+The frame checks [the latest stable release](https://github.com/MoreShields/photo-frame/releases/latest) shortly after boot and about every six hours, with up to five minutes of jitter. Failed checks retry after about 15 minutes. Open **Settings → Software update** to check immediately or tap **Update** and confirm. Keep the frame powered. The display restarts and the frame may reboot. Checks alone never install anything.
+
+## Enable existing frames
+
+Once per older frame, build and deploy a local full image from this revision or later using [SSH deployment](README.md#ssh-deployment). New local disk installs already include the updater. The settings row stays hidden when no updater service is present. A local build dated later than a release can already be ahead of the channel.
+
+The existing trusted-LAN model applies. Anyone able to use the local settings page can initiate a signed update, including a possible reboot. The portal sends only status, check and install commands to a root-owned Unix socket. Clients cannot choose versions, URLs, files or shell commands.
+
+## Publish from GitHub
+
+1. Keep the repository public so frames can fetch releases without storing tokens. Configure the Actions secret `FRAME_RELEASE_KEY` with the Ed25519 PEM corresponding to [release.pub](mkosi.profiles/disk/mkosi.extra/usr/lib/frame-os/release.pub). Back up the signing key securely. Changing this trust anchor requires a transition release signed with the old key or a local full deployment.
+2. From [Frame release](https://github.com/MoreShields/photo-frame/actions/workflows/release.yml), run the workflow on main. Select **full** for the first release, OS changes or a new runtime baseline. Select **app** only for compatible portal changes. Keep app extensions compatible with the installed Debian 13 base. A new OS must still merge the previous extension during trial boot.
+3. The workflow runs tests, builds in a clean checkout and signs in a separate job. It creates a draft tagged `vYYYYMMDD.HHMMSS` (UTC) and publishes it as latest after upload. Inspect failed drafts before retrying. Keep older full releases available while newer manifests reference them.
+
+A full release includes the compressed root, UKI, app extension and signed manifest. An app release includes the extension and a new manifest carrying forward the verified OS version and hashes. A frame that missed an OS release fetches that version's root and UKI directly. Only the latest extension is needed.
+
+**Never upload a normal local disk build.** It contains SSH credentials. The public workflow disables autologin, omits operator credentials and checks the resulting root. Only update payloads are published. Before the first internet OS upgrade the updater preserves the existing host key and authorized keys in root-only storage under `/var/lib/frame-ssh`. A public root by itself is unsuitable for provisioning a blank disk.
+
+## Verification and recovery
+
+The frame downloads `releases/latest/download/frame.signed` over HTTPS. Its first 64 bytes are an Ed25519 signature over the remaining JSON. Both the publisher and frame validate the signature, format, timestamp versions, exact filenames and SHA-256 values. The frame fetches only needed files from fixed versioned URLs and checks every digest before staging.
+
+The installer uses the [same transfers as SSH](deploy/apply). It stages the inactive root and trial UKI, then waits for the boot counter to be cleared before activating the saved extension. A fallback boot retains the previous app. A failed extension activation attempts to restore the old link and restart the services. Secure Boot and unattended recovery from initrd failures remain separate work.
+
+Check `journalctl -u frame-update.service -b` and `systemctl status frame-os-health.service` on the frame. Allow at least 1 GiB free under /var for current payloads. Avoid concurrent SSH and internet deployments. Use a new version for fixes, since the updater skips downgrades.

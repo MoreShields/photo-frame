@@ -1,0 +1,16 @@
+# Creates the 32-byte key that photo-frame.service loads as a credential.
+# The key is created on the device, never at build time. It is kept in /var,
+# because the root file system is read-only.
+[Unit]
+Description=Create the photo frame password encryption key
+ConditionPathExists=!/var/lib/photo-frame-secrets/icloud-password-key
+Before=photo-frame.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/install -d -m 0700 /var/lib/photo-frame-secrets
+ExecStart=/bin/sh -euc 'head -c 32 /dev/urandom > /var/lib/photo-frame-secrets/.key.new && mv /var/lib/photo-frame-secrets/.key.new /var/lib/photo-frame-secrets/icloud-password-key'
+
+[Install]
+RequiredBy=photo-frame.service

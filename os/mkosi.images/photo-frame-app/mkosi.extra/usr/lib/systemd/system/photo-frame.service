@@ -1,0 +1,35 @@
+# The server does not wait for the network. It serves the local screen, and it
+# tries again when a network source (weather, calendars, iCloud) is not ready.
+[Unit]
+Description=Photo frame server
+
+[Service]
+Type=simple
+User=photo-frame
+Group=photo-frame
+WorkingDirectory=/opt/photo-frame
+# "--host ::" listens on all interfaces (IPv4 and IPv6), because DHCP sets the
+# LAN address after the server starts and can change it. "--lan" serves clients
+# on the local network. The kiosk screen uses 127.0.0.1.
+ExecStart=/opt/photo-frame/venv/bin/python app/server.py --host :: --port 8080 --lan --state-dir /var/lib/photo-frame
+Restart=on-failure
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+Environment=PHOTO_FRAME_FIXTURES=0
+
+# StateDirectory creates /var/lib/photo-frame owned by the service user.
+StateDirectory=photo-frame
+StateDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+# photo-frame-key.service creates the key.
+LoadCredential=icloud-password-key:/var/lib/photo-frame-secrets/icloud-password-key
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/photo-frame
+
+[Install]
+WantedBy=multi-user.target

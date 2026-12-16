@@ -1,0 +1,431 @@
+{
+  "_comment": "Fixture catalog for the local PoC. 'palette' is only read by generate_photos.py. Two albums intentionally share the display name 'Family'.",
+  "albums": [
+    {
+      "id": "fixture:japan-2024",
+      "name": "Japan 2024",
+      "photoIds": [
+        "kyoto-temple-gate",
+        "kyoto-bamboo-path",
+        "kyoto-bamboo-close",
+        "kyoto-lantern-street",
+        "osaka-castle-tower",
+        "nara-deer-park"
+      ]
+    },
+    {
+      "id": "fixture:oregon-coast",
+      "name": "Oregon Coast",
+      "photoIds": [
+        "portland-rose-garden",
+        "cannon-beach-rock",
+        "cannon-beach-sunset"
+      ]
+    },
+    {
+      "id": "fixture:family-mine",
+      "name": "Family",
+      "photoIds": [
+        "lake-cabin-morning",
+        "winter-backyard",
+        "grandparents-porch",
+        "kyoto-temple-gate"
+      ]
+    },
+    {
+      "id": "fixture:family-shared",
+      "name": "Family",
+      "photoIds": [
+        "winter-backyard",
+        "grandparents-porch",
+        "portland-rose-garden"
+      ]
+    }
+  ],
+  "photos": [
+    {
+      "id": "kyoto-temple-gate",
+      "file": "photos/kyoto-temple-gate.png",
+      "width": 1200,
+      "height": 800,
+      "takenAt": "2024-04-02T08:15:00+09:00",
+      "city": "Kyoto",
+      "state": null,
+      "country": "Japan",
+      "palette": {
+        "skyTop": [
+          255,
+          183,
+          128
+        ],
+        "skyBottom": [
+          255,
+          230,
+          200
+        ],
+        "land": [
+          96,
+          120,
+          90
+        ],
+        "sun": [
+          255,
+          245,
+          220
+        ]
+      }
+    },
+    {
+      "id": "kyoto-bamboo-path",
+      "file": "photos/kyoto-bamboo-path.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2024-04-02T10:00:00+09:00",
+      "city": "Kyoto",
+      "state": null,
+      "country": "Japan",
+      "palette": {
+        "skyTop": [
+          70,
+          140,
+          220
+        ],
+        "skyBottom": [
+          190,
+          225,
+          250
+        ],
+        "land": [
+          70,
+          130,
+          70
+        ],
+        "sun": [
+          255,
+          255,
+          230
+        ]
+      }
+    },
+    {
+      "id": "kyoto-bamboo-close",
+      "file": "photos/kyoto-bamboo-close.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2024-04-02T10:05:00+09:00",
+      "city": "Kyoto",
+      "state": null,
+      "country": "Japan",
+      "palette": {
+        "skyTop": [
+          70,
+          140,
+          220
+        ],
+        "skyBottom": [
+          190,
+          225,
+          250
+        ],
+        "land": [
+          70,
+          130,
+          70
+        ],
+        "sun": [
+          255,
+          255,
+          230
+        ]
+      }
+    },
+    {
+      "id": "kyoto-lantern-street",
+      "file": "photos/kyoto-lantern-street.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2024-04-03T19:30:00+09:00",
+      "city": "Kyoto",
+      "state": null,
+      "country": "Japan",
+      "palette": {
+        "skyTop": [
+          60,
+          40,
+          110
+        ],
+        "skyBottom": [
+          240,
+          120,
+          90
+        ],
+        "land": [
+          50,
+          40,
+          60
+        ],
+        "sun": [
+          255,
+          200,
+          120
+        ]
+      }
+    },
+    {
+      "id": "osaka-castle-tower",
+      "file": "photos/osaka-castle-tower.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2024-04-04T15:00:00+09:00",
+      "city": "Osaka",
+      "state": null,
+      "country": "Japan",
+      "palette": {
+        "skyTop": [
+          110,
+          160,
+          210
+        ],
+        "skyBottom": [
+          240,
+          220,
+          190
+        ],
+        "land": [
+          170,
+          90,
+          40
+        ],
+        "sun": [
+          255,
+          240,
+          200
+        ]
+      }
+    },
+    {
+      "id": "nara-deer-park",
+      "file": "photos/nara-deer-park.png",
+      "width": 1200,
+      "height": 800,
+      "takenAt": "2024-04-05T11:20:00+09:00",
+      "city": "Nara",
+      "state": null,
+      "country": "Japan",
+      "palette": {
+        "skyTop": [
+          70,
+          140,
+          220
+        ],
+        "skyBottom": [
+          190,
+          225,
+          250
+        ],
+        "land": [
+          70,
+          130,
+          70
+        ],
+        "sun": [
+          255,
+          255,
+          230
+        ]
+      }
+    },
+    {
+      "id": "portland-rose-garden",
+      "file": "photos/portland-rose-garden.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2023-08-10T14:00:00-07:00",
+      "city": "Portland",
+      "state": "Oregon",
+      "country": "United States",
+      "palette": {
+        "skyTop": [
+          70,
+          140,
+          220
+        ],
+        "skyBottom": [
+          190,
+          225,
+          250
+        ],
+        "land": [
+          70,
+          130,
+          70
+        ],
+        "sun": [
+          255,
+          255,
+          230
+        ]
+      }
+    },
+    {
+      "id": "cannon-beach-rock",
+      "file": "photos/cannon-beach-rock.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2023-08-20T18:45:00-07:00",
+      "city": "Cannon Beach",
+      "state": "Oregon",
+      "country": "United States",
+      "palette": {
+        "skyTop": [
+          120,
+          180,
+          220
+        ],
+        "skyBottom": [
+          225,
+          240,
+          245
+        ],
+        "land": [
+          40,
+          90,
+          130
+        ],
+        "sun": [
+          255,
+          250,
+          235
+        ]
+      }
+    },
+    {
+      "id": "cannon-beach-sunset",
+      "file": "photos/cannon-beach-sunset.png",
+      "width": 1200,
+      "height": 800,
+      "takenAt": "2023-08-20T20:10:00-07:00",
+      "city": "Cannon Beach",
+      "state": "Oregon",
+      "country": "United States",
+      "palette": {
+        "skyTop": [
+          60,
+          40,
+          110
+        ],
+        "skyBottom": [
+          240,
+          120,
+          90
+        ],
+        "land": [
+          50,
+          40,
+          60
+        ],
+        "sun": [
+          255,
+          200,
+          120
+        ]
+      }
+    },
+    {
+      "id": "lake-cabin-morning",
+      "file": "photos/lake-cabin-morning.png",
+      "width": 1200,
+      "height": 800,
+      "takenAt": "2022-07-04T07:30:00-05:00",
+      "city": "Ely",
+      "state": "Minnesota",
+      "country": "United States",
+      "palette": {
+        "skyTop": [
+          120,
+          180,
+          220
+        ],
+        "skyBottom": [
+          225,
+          240,
+          245
+        ],
+        "land": [
+          40,
+          90,
+          130
+        ],
+        "sun": [
+          255,
+          250,
+          235
+        ]
+      }
+    },
+    {
+      "id": "winter-backyard",
+      "file": "photos/winter-backyard.png",
+      "width": 720,
+      "height": 1080,
+      "takenAt": "2022-12-25T09:00:00-05:00",
+      "city": null,
+      "state": null,
+      "country": null,
+      "palette": {
+        "skyTop": [
+          150,
+          170,
+          200
+        ],
+        "skyBottom": [
+          235,
+          240,
+          248
+        ],
+        "land": [
+          225,
+          232,
+          240
+        ],
+        "sun": [
+          255,
+          255,
+          255
+        ]
+      }
+    },
+    {
+      "id": "grandparents-porch",
+      "file": "photos/grandparents-porch.png",
+      "width": 1200,
+      "height": 800,
+      "takenAt": "2021-10-12T16:00:00-04:00",
+      "city": "Asheville",
+      "state": "North Carolina",
+      "country": "United States",
+      "palette": {
+        "skyTop": [
+          110,
+          160,
+          210
+        ],
+        "skyBottom": [
+          240,
+          220,
+          190
+        ],
+        "land": [
+          170,
+          90,
+          40
+        ],
+        "sun": [
+          255,
+          240,
+          200
+        ]
+      }
+    }
+  ]
+}

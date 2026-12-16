@@ -1,0 +1,21 @@
+# Number, digit and phone fields: a number pad.
+# Units are CSS pixels at the panel height of 300 px (see ../us_wide.yaml).
+---
+margins: { top: 16, bottom: 12, side: 0 }
+outlines:
+    default: { width: 136, height: 68 }
+
+views:
+    base:
+        - "1 2 3"
+        - "4 5 6"
+        - "7 8 9"
+        - "BackSpace 0 Return"
+
+buttons:
+    BackSpace:
+        action: "erase"
+        icon: "frame-key-backspace"
+    Return:
+        keysym: "Return"
+        icon: "frame-key-enter"

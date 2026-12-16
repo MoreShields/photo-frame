@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Settings · Photo frame</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='6' width='26' height='20' rx='3' fill='%230b0d10' stroke='%237fb0ff' stroke-width='2'/%3E%3Cpath d='M7 22l6-7 5 5 3-3 4 5z' fill='%237fb0ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/settings.css">
+</head>
+<body>
+  <header class="mast"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M6 8h12v8H6z"/></svg></span>Photo frame
+    <a href="/" class="close-settings" id="closeSettings" aria-label="Close settings and return to frame" title="Close settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></a>
+  </header>
+  <main>
+    <div class="banner" id="loadError" role="alert" hidden>
+      <strong>Couldn’t load settings.</strong>
+      <span id="loadErrorText">The frame didn’t respond.</span>
+      <button class="btn small" type="button" id="retryLoad">Try again</button>
+    </div>
+
+
+    <form id="form" novalidate aria-busy="true">
+      <section aria-labelledby="h-albums" class="gallery">
+        <h1 id="h-albums">Albums</h1>
+        <div id="albums" class="albums" role="group" aria-labelledby="h-albums"></div>
+      </section>
+
+      <details class="settings-row">
+        <summary><span>Display settings</span></summary>
+        <div class="fields">
+          <div class="field interval-field"><label for="durationSlider">Time per slide</label>
+            <div class="duration"><input type="range" id="durationSlider" min="0" max="10" value="4"><input type="number" aria-label="Exact slide duration in seconds" id="interval" min="10" max="300" step="1" required aria-describedby="intervalHelp"><span aria-hidden="true">s</span></div>
+            <p class="help error" id="intervalHelp" hidden>Enter 10–300 whole seconds.</p>
+          </div>
+          <label class="field inline pill-switch" for="captions">Show photo captions<input type="checkbox" role="switch" id="captions"></label>
+          <div class="field"><label for="location">ZIP code</label><input type="tel" id="location" class="zip" inputmode="numeric" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="12345" maxlength="5" aria-describedby="locationHelp"><p class="help" id="locationHelp">Sets the clock, calendar and weather.</p></div>
+        </div>
+      </details>
+      <div class="savebar" id="savebar" aria-live="polite">
+        <div class="savebar-inner">
+          <span class="save-msg" id="saveMsg">No changes</span>
+          <button class="btn ghost" type="button" id="discard" disabled>Discard</button>
+          <button class="btn primary" type="submit" id="save" disabled>Save changes</button>
+        </div>
+      </div>
+    </form>
+    <details class="settings-row" id="wifi">
+      <summary><span>Wi-Fi</span><small id="wfState">Checking…</small></summary>
+      <div class="account-body">
+        <div class="ic-note" id="wfNote" role="status" aria-live="polite" hidden></div>
+        <p class="help" id="wfEmpty" hidden></p>
+        <ul id="wfList" aria-label="Wi-Fi networks"></ul>
+        <!-- wifi.js moves this form below the selected network. -->
+        <form id="wfForm" method="post" action="#" novalidate hidden>
+          <div class="field">
+            <label for="wfPass">Password</label>
+            <div class="pw">
+              <input type="password" id="wfPass" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="63" required aria-describedby="wfPassHelp">
+              <button class="link" type="button" id="wfShowPass" aria-controls="wfPass" aria-pressed="false">Show</button>
+            </div>
+            <p class="help error" id="wfPassHelp" role="alert" hidden></p>
+          </div>
+          <div class="ic-actions">
+            <button class="btn primary" type="submit" id="wfConnect">Connect</button>
+            <button class="btn ghost" type="button" id="wfCancel">Cancel</button>
+          </div>
+        </form>
+        <div class="ic-actions" id="wfActions"><button class="btn small" type="button" id="wfScan">Scan again</button></div>
+      </div>
+    </details>
+    <details class="settings-row" id="icloud" data-state="loading">
+      <summary><span>iCloud Photos</span><small id="icBadge">Checking…</small></summary>
+      <div class="account-body">
+      <div class="ic-note" id="icNote" role="status" aria-live="polite" hidden></div>
+
+      <!-- Status could not be read -->
+      <div class="ic-panel" id="icUnavailable" hidden>
+        <p class="help">The frame didn’t report its iCloud status.</p>
+        <div class="ic-actions"><button class="btn small" type="button" id="icRetry">Try again</button></div>
+      </div>
+
+      <!-- Sign in / reconnect -->
+      <form class="ic-panel" id="icLogin" method="post" action="#" novalidate hidden>
+        <div class="field">
+          <label class="label" for="icUser">Apple Account email or phone number</label>
+          <input type="text" inputmode="email" id="icUser" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" required aria-describedby="icUserHelp">
+          <p class="help" id="icUserHelp" hidden></p>
+        </div>
+        <div class="field">
+          <label class="label" for="icPass">Password</label>
+          <div class="pw">
+            <input type="password" id="icPass" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="256" required aria-describedby="icPassHelp">
+            <button class="link" type="button" id="icShowPass" aria-controls="icPass" aria-pressed="false">Show</button>
+          </div>
+          <p class="help" id="icPassHelp">Your frame uses this password to sign in to Apple.</p>
+        </div>
+        <div class="ic-actions">
+          <button class="btn primary" type="submit" id="icConnect">Connect iCloud</button>
+          <span class="spacer"></span>
+          <button class="btn small ghost danger" type="button" id="icForget" hidden>Disconnect account</button>
+        </div>
+        <p class="fine">Signing in gives this frame access to your iCloud Photos library.</p>
+      </form>
+
+      <!-- Waiting on Apple -->
+      <div class="ic-panel" id="icWorking" hidden>
+        <div class="ic-wait">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="icWorkingText">Signing in to iCloud…</span>
+        </div>
+        <p class="help">If Apple shows a sign-in request on your iPhone, iPad or Mac, allow it there. This page updates by itself.</p>
+        <p class="help" id="icWorkingKeep" hidden>Your iCloud albums and cached photos stay on the frame while it checks. If Apple doesn’t finish, the request expires on its own; nothing is removed.</p>
+        <div class="ic-actions"><button class="btn small ghost" type="button" id="icCancelWorking">Cancel sign-in</button></div>
+      </div>
+
+      <!-- Two-factor code -->
+      <form class="ic-panel" id="icCode" method="post" action="#" novalidate hidden>
+        <div class="field">
+          <label class="label" for="icCodeInput">Verification code</label>
+          <input type="tel" id="icCodeInput" class="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="9" aria-describedby="icCodeHelp">
+          <p class="help" id="icCodeHelp">Enter the 6-digit code Apple shows on your trusted iPhone, iPad or Mac.</p>
+        </div>
+        <div class="ic-actions">
+          <button class="btn primary" type="submit" id="icVerify" disabled>Verify</button>
+          <button class="btn ghost" type="button" id="icCancelCode">Cancel sign-in</button>
+        </div>
+        <p class="fine" id="icCodeKeep" hidden>Your iCloud albums and cached photos stay on the frame. If you don’t enter a code, the request expires on its own and nothing is removed.</p>
+        <p class="fine">If your device asks you to approve the sign-in instead of showing a code, approve it there. This page notices within a few seconds.</p>
+      </form>
+
+      <!-- Connected -->
+      <div class="ic-panel" id="icConnected" hidden>
+        <div class="ic-account">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="icAccount">Connected to iCloud</span>
+        </div>
+        <div class="ic-actions">
+          <button class="btn small ghost danger" type="button" id="icDisconnect">Disconnect</button>
+        </div>
+      </div>
+      </div>
+    </details>
+    <details class="settings-row" id="immich">
+      <summary><span>Immich</span><small id="imState">Checking…</small></summary>
+      <div class="account-body">
+        <form id="imConnect" method="post" autocomplete="off">
+          <div class="field">
+            <label for="imUrl">Immich server address</label>
+            <input type="url" id="imUrl" placeholder="https://photos.example.com" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="imKey">API key</label>
+            <input type="password" id="imKey" autocomplete="off" maxlength="1024" required aria-describedby="imKeyHelp">
+            <p class="help" id="imKeyHelp">Use a key with user.read, album.read, asset.read and asset.view permissions.</p>
+          </div>
+          <div class="ic-actions">
+            <button class="btn primary" id="imSave" type="submit">Connect Immich</button>
+            <button class="btn ghost" id="imDisconnect" type="button" hidden>Disconnect</button>
+          </div>
+        </form>
+        <p id="imMessage" role="status" aria-live="polite"></p>
+      </div>
+    </details>
+    <details class="settings-row" id="calendars">
+      <summary><span>Calendars</span></summary>
+      <div class="account-body">
+        <ul id="calendarList" aria-label="Connected calendars"></ul>
+        <form id="calendarForm" method="post" autocomplete="off">
+          <div class="field"><label for="calendarUrl">Calendar subscription link</label>
+            <input id="calendarUrl" type="url" inputmode="url" placeholder="https:// or webcal://" spellcheck="false" required maxlength="4096">
+          </div>
+          <div class="ic-actions"><button type="submit" class="btn primary">Add calendar</button></div>
+        </form>
+        <p id="calendarStatus" role="status"></p>
+      </div>
+    </details>
+    <details class="settings-row" id="updates" hidden>
+      <summary><span>Software update</span><small id="updateState" role="status"></small></summary>
+      <div class="account-body">
+        <p class="help" id="updateHint"></p>
+        <div class="ic-actions">
+          <button class="btn small" type="button" id="updateCheck" aria-label="Check for updates" title="Check for updates">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+          </button>
+          <button class="btn primary" type="button" id="updateInstall" hidden>Update</button>
+        </div>
+      </div>
+    </details>
+    <footer class="settings-share">
+      <span class="settings-qr" role="img" aria-label="Scan to open frame settings"></span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/confirm-dialog.js"></script>
+  <script src="/static/js/settings.js"></script>
+  <script src="/static/js/updates.js"></script>
+  <script src="/static/js/wifi.js"></script>
+  <script src="/static/js/calendars.js"></script>
+  <script src="/static/js/immich.js"></script>
+  <script src="/static/js/icloud.js"></script>
+  <script src="/static/js/swipe-close.js"></script>
+</body>
+</html>

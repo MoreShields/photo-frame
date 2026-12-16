@@ -1,0 +1,17 @@
+#!/bin/sh
+# Copy the app into the extension and enable its units.
+set -eu
+
+app="$BUILDROOT/opt/photo-frame/app"
+rm -rf "$app"
+mkdir -p "$app"
+tar -C "$SRCDIR/app" --exclude=__pycache__ --exclude='*.pyc' --exclude=.DS_Store -cf - . \
+    | tar -C "$app" -xf - --no-same-owner --no-same-permissions
+chown -R root:root "$app"
+chmod -R u=rwX,go=rX "$app"
+
+# The unit links are in /usr, because an extension has no /etc.
+units="$BUILDROOT/usr/lib/systemd/system"
+mkdir -p "$units/multi-user.target.wants" "$units/photo-frame.service.requires"
+ln -sf ../photo-frame.service "$units/multi-user.target.wants/photo-frame.service"
+ln -sf ../photo-frame-key.service "$units/photo-frame.service.requires/photo-frame-key.service"

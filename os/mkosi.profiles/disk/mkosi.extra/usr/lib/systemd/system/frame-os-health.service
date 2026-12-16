@@ -1,0 +1,17 @@
+# Boot assessment. systemd-bless-boot marks the boot as good only if this check
+# passes before boot-complete.target. boot-complete.target is used only in trial
+# boots of a new version (the UKI name has a boot counter), so this runs only then.
+# A failed check restarts the frame, so systemd-boot counts the try and falls
+# back to the previous version after the last try.
+[Unit]
+Description=Check that the frame OS works
+After=systemd-networkd.service ssh.service systemd-sysext.service var.mount
+Before=boot-complete.target
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/frame-os/os-health
+
+[Install]
+RequiredBy=boot-complete.target

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Install the pinned Python dependencies of the app into a venv in the image.
+# Runs in the x86-64 image root. The wheels are hash-locked binary wheels.
+set -eu
+[ "$1" = final ] || exit 0
+
+python3 -m venv /opt/photo-frame/venv
+/opt/photo-frame/venv/bin/pip --disable-pip-version-check --no-cache-dir install -q \
+    --require-hashes --only-binary=:all: \
+    -r "$SRCDIR/app/icloud-requirements.txt" \
+    -r "$SRCDIR/app/portal-requirements.txt"
+/opt/photo-frame/venv/bin/pip --disable-pip-version-check check

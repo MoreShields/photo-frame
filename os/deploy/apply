@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs inside a private staging directory on the frame, including older images.
+set -eu
+version=$1
+updater=/usr/lib/systemd/systemd-sysupdate
+# shellcheck source=/dev/null
+. /etc/os-release
+case "$2" in
+stage)
+    sha256sum -c checks
+    [ "$IMAGE_VERSION" != "$version" ] || exit 0
+    disk="/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")"
+    test -b "$disk"
+    # /usr is covered by the app extension. Use the disk backing / explicitly.
+    sed -i -e "s|^Path=auto$|Path=$disk|" -e "s|^Path=@STAGE@$|Path=$PWD|" os/*.transfer
+    "$updater" --definitions="$PWD/os" update "$version"
+    udevadm settle
+    test -e "/dev/disk/by-partlabel/photo-frame_$version"
+    test -f "/boot/EFI/Linux/photo-frame_$version+3-0.efi"
+    ;;
+booted)
+    test "$IMAGE_VERSION" = "$version"
+    # systemd-bless-boot removes the try counter after the OS health check.
+    test -f "/boot/EFI/Linux/photo-frame_$version.efi"
+    ;;
+app)
+    sha256sum -c checks
+    mkdir app
+    sed "s|^Path=/usr/lib/frame-os/bundled$|Path=$PWD|" 10-app.transfer > app/10-app.transfer
+    "$updater" --definitions="$PWD/app" update "$version"
+    systemd-sysext refresh
+    systemctl daemon-reload
+    grep -Fx "SYSEXT_VERSION_ID=$version" /usr/lib/extension-release.d/extension-release.photo-frame-app
+    systemctl restart photo-frame
+    curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 -o /dev/null http://127.0.0.1:8080/
+    systemctl restart frame-display
+    systemctl is-active --quiet photo-frame
+    systemctl is-active --quiet frame-display
+    ;;
+*) exit 2 ;;
+esac

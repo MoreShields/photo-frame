@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs the on-screen keyboard (squeekboard) while the browser runs.
+# The browser is the parent process. If squeekboard stops, it starts again.
+# All keyboard files are read only, in /usr/share/frame-os/keyboard:
+#   config/glib-2.0/settings/keyfile   settings (keyfile GSettings backend)
+#   config/gtk-3.0/gtk.css             key style
+#   data/icons/frame-keyboard/         key icons
+#   data/squeekboard/keyboards/        layouts
+dir=/usr/share/frame-os/keyboard
+browser=$PPID
+
+export GSETTINGS_BACKEND=keyfile
+export XDG_CONFIG_HOME="$dir/config"
+export XDG_DATA_HOME="$dir/data"
+
+while kill -0 "$browser" 2>/dev/null; do
+    squeekboard || echo "squeekboard stopped ($?), start again" >&2
+    sleep 1
+done

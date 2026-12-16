@@ -1,0 +1,15 @@
+[Unit]
+Description=Install the bundled photo frame app before merging extensions
+DefaultDependencies=no
+After=local-fs.target
+Before=systemd-sysext.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+RequiresMountsFor=/var/lib/extensions
+ConditionPathExists=!/var/lib/extensions/photo-frame-app.raw
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/systemd/systemd-sysupdate --definitions=/usr/lib/frame-os/app update
+
+[Install]
+WantedBy=sysinit.target

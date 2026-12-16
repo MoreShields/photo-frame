@@ -1,0 +1,16 @@
+# Root file system of a new version, written to the free root slot.
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=regular-file
+Path=@STAGE@
+MatchPattern=photo-frame_@v.root.raw.xz
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=photo-frame_@v
+MatchPartitionType=root
+PartitionFlags=0
+ReadOnly=1

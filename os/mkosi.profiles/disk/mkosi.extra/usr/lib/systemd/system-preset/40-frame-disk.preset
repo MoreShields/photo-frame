@@ -1,0 +1,7 @@
+enable frame-os-health.service
+enable frame-name.service
+enable photo-frame-app-firstboot.service
+enable photo-frame-app-start.service
+enable fstrim.timer
+enable iwd.service
+enable frame-update.service

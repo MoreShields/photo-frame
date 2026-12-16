@@ -1,0 +1,2 @@
+# /var holds all persistent state. The root file system is read-only.
+PARTLABEL=photo-frame-var  /var  ext4  defaults,x-systemd.after=systemd-repart.service,x-systemd.device-timeout=60s  0 2

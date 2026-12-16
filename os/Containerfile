@@ -1,0 +1,17 @@
+# Builder for the frame OS image. Native arm64 on Apple Silicon. mkosi builds
+# the x86-64 image; x86-64 programs in the image root run through the binfmt
+# handler of the Docker VM (Rosetta in OrbStack).
+FROM debian:13
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      git python3 python3-pefile python3-cryptography ca-certificates \
+      apt debian-archive-keyring systemd-ukify systemd-repart systemd-boot-tools udev \
+      libcryptsetup12 \
+      fdisk dosfstools mtools erofs-utils e2fsprogs cpio kmod zstd xz-utils \
+      binutils file ipxe \
+ && rm -rf /var/lib/apt/lists/*
+# mkosi from the upstream release tag. Debian 13 has an older version.
+ARG MKOSI_VERSION=v27.1
+RUN git clone -q --depth 1 --branch "$MKOSI_VERSION" https://github.com/systemd/mkosi /opt/mkosi \
+ && ln -s /opt/mkosi/bin/mkosi /usr/local/bin/mkosi \
+ && mkosi --version

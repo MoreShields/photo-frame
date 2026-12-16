@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+# Bootstrap from the matching app without network access.
+install -Dm644 "$SRCDIR/images/photo-frame-app.raw.xz" \
+    "$BUILDROOT/usr/lib/frame-os/bundled/photo-frame-app_${FRAME_VERSION}.raw.xz"
+for timer in systemd-sysupdate.timer systemd-sysupdate-reboot.timer; do
+    ln -sf /dev/null "$BUILDROOT/etc/systemd/system/$timer"
+done
+
+# Make the frame-blank cursor theme for the kiosk display: one 1x1 transparent
+# Xcursor image.
+dir="$BUILDROOT/usr/share/icons/frame-blank/cursors"
+mkdir -p "$dir"
+python3 - "$dir/left_ptr" <<'PY'
+import struct, sys
+image = struct.pack("<9I", 36, 0xFFFD0002, 1, 1, 1, 1, 0, 0, 0) + struct.pack("<I", 0)
+header = struct.pack("<4sIII", b"Xcur", 16, 0x10000, 1)
+toc = struct.pack("<III", 0xFFFD0002, 1, 16 + 12)
+open(sys.argv[1], "wb").write(header + toc + image)
+PY
+ln -sf left_ptr "$dir/default"
+
+# Share the local staged installer with SSH deployments.
+install -Dm644 "$SRCDIR/deploy/apply" "$BUILDROOT/usr/lib/frame-os/apply"
+for file in "$SRCDIR"/deploy/os/*.transfer; do
+    install -Dm644 "$file" "$BUILDROOT/usr/lib/frame-os/os/${file##*/}"
+done

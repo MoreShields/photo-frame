@@ -1,0 +1,9 @@
+# GSettings for squeekboard (keyfile backend, read only).
+# Show the panel when a text field is focused. squeekboard hides it
+# when this is false, because it then expects a physical keyboard.
+[org/gnome/desktop/a11y/applications]
+screen-keyboard-enabled=true
+
+# Key icons (data/icons/frame-keyboard). GTK reads the theme name from here on Wayland.
+[org/gnome/desktop/interface]
+icon-theme='frame-keyboard'

@@ -1,0 +1,5 @@
+# PAM session for frame-display.service. pam_systemd registers a logind
+# session on seat0, which gives the user access to the screen and input devices.
+account  required pam_unix.so
+session  required pam_unix.so
+session  required pam_systemd.so

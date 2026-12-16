@@ -1,0 +1,36 @@
+#!/bin/sh
+# Check the operator access that build.sh supplies as an extra tree, and keep
+# only the supplied SSH host key.
+set -eu
+
+keys="$BUILDROOT/root/.ssh/authorized_keys"
+hostkey="$BUILDROOT/etc/ssh/ssh_host_ed25519_key"
+
+if [ "${FRAME_PUBLIC_BUILD:-0}" = 1 ]; then
+    # Never distribute a host private key or grant the builder login access.
+    rm -f "$BUILDROOT"/etc/ssh/ssh_host_* "$keys"
+    cat > "$BUILDROOT/etc/ssh/sshd_config.d/50-frame-os.conf" <<'EOF'
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+HostKey /var/lib/frame-ssh/ssh_host_ed25519_key
+AuthorizedKeysFile /var/lib/frame-ssh/%u/authorized_keys
+EOF
+    exit 0
+fi
+
+if [ ! -s "$keys" ]; then
+    echo "error: no operator SSH key in the image (/root/.ssh/authorized_keys). Build with build.sh." >&2
+    exit 1
+fi
+if [ ! -s "$hostkey" ]; then
+    echo "error: no SSH host key in the image ($hostkey). Build with build.sh." >&2
+    exit 1
+fi
+
+chmod 0700 "$BUILDROOT/root/.ssh"
+chmod 0600 "$keys" "$hostkey"
+chown -R root:root "$BUILDROOT/root/.ssh"
+
+# openssh-server creates host keys at install time. Use only the supplied key.
+rm -f "$BUILDROOT"/etc/ssh/ssh_host_rsa_key* "$BUILDROOT"/etc/ssh/ssh_host_ecdsa_key*

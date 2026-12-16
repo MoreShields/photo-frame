@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0d10">
+  <title>Photo Frame</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='6' width='26' height='20' rx='3' fill='%230b0d10' stroke='%237fb0ff' stroke-width='2'/%3E%3Cpath d='M7 22l6-7 5 5 3-3 4 5z' fill='%237fb0ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+  <main class="frame" id="frame">
+    <!-- Photo area: two layers crossfade once the next slide has decoded -->
+    <section class="photos" id="photos" aria-label="Photo slideshow" aria-live="off">
+      <div class="layer" data-layer="0"></div>
+      <div class="layer" data-layer="1"></div>
+      <div class="photo-note" id="photoNote" hidden></div>
+    </section>
+
+    <!-- Clock, current weather, forecast. Each view places this panel. -->
+    <aside class="side" aria-label="Clock and weather">
+      <div class="clock">
+        <div class="clock-time" id="clockTime"><span class="hm">--:--</span><span class="ampm"></span></div>
+        <div class="clock-date" id="clockDate">&nbsp;</div>
+      </div>
+
+      <div class="weather" id="weather">
+        <div class="wx-now">
+          <span class="wx-icon" id="wxIcon" aria-hidden="true"></span>
+          <span class="wx-temp" id="wxTemp">--°</span>
+        </div>
+        <div class="wx-text">
+          <div class="wx-desc" id="wxDesc">&nbsp;</div>
+          <div class="wx-meta" id="wxMeta">&nbsp;</div>
+        </div>
+        <ol class="wx-days" id="wxDays" aria-label="Forecast"></ol>
+      </div>
+
+      <footer class="side-foot">
+        <span class="place" id="wxPlace">&nbsp;</span>
+        <span class="status" id="status" hidden></span>
+      </footer>
+    </aside>
+
+    <!-- Bottom strip: four Sunday-start weeks -->
+    <section class="weeks" id="weeks" aria-label="Next four weeks"></section>
+
+    <!-- Next events: a card in Glance, chips in Bar, a list by day in Rail -->
+    <section class="agenda" id="agenda" role="button" tabindex="0" aria-label="Next events. Show the full week.">
+      <div class="ag-next" id="agendaNext"></div>
+      <ol class="ag-list" id="agendaList"></ol>
+      <div class="ag-more" id="agendaMore"></div>
+    </section>
+
+    <!-- Month: five Sunday-start weeks, this week first -->
+    <section class="month" id="month" aria-label="Next five weeks">
+      <h2 class="month-head" id="monthHead"></h2>
+      <div class="month-dow" id="monthDow" aria-hidden="true"></div>
+      <div class="month-grid" id="monthGrid"></div>
+    </section>
+
+    <!-- Full week, opened by a tap on a week, on the agenda or on a day of the month grid -->
+    <div class="week-sheet" id="weekSheet" role="dialog" aria-modal="true" aria-labelledby="weekSheetTitle" hidden>
+      <div class="sheet-card">
+        <header class="sheet-head">
+          <div>
+            <h2 class="sheet-title" id="weekSheetTitle"></h2>
+            <span class="sheet-sub" id="weekSheetSub"></span>
+          </div>
+          <button class="sheet-close" id="weekSheetClose" type="button" aria-label="Close week">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <ol class="sheet-days" id="weekSheetDays"></ol>
+      </div>
+    </div>
+  </main>
+
+  <!-- First-paint data, filled in by the server: {settings, events, weather} -->
+  <script id="boot" type="application/json">__BOOT__</script>
+  <script src="/static/js/radial-menu.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

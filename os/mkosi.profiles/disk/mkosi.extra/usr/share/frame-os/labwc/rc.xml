@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- labwc for the kiosk display. labwc loads its default key and mouse
+     bindings only when this file has none. The bindings here replace them,
+     so there is no window menu, desktop menu, window switch or close key. -->
+<labwc_config>
+  <keyboard>
+    <keybind key="XF86WakeUp"><action name="None"/></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Client">
+      <mousebind button="Left" action="Press">
+        <action name="Focus"/>
+      </mousebind>
+    </context>
+  </mouse>
+  <!-- Every window fills the screen above the keyboard, with no title bar. -->
+  <windowRules>
+    <windowRule identifier="*" serverDecoration="no">
+      <action name="Maximize"/>
+    </windowRule>
+  </windowRules>
+</labwc_config>
