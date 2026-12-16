@@ -43,7 +43,7 @@ def verify(data):
     release = json.loads(data[64:])
     app, system = release["app"], release["os"]
     if (release["format"] != "frame-x86_64-v1" or not re.fullmatch(VERSION, app)
-            or not re.fullmatch(VERSION, system) or system > app
+            or not re.fullmatch(VERSION, system)
             or set(release["sha256"]) != set(names(app, system))
             or not all(re.fullmatch("[a-f0-9]{64}", h) for h in release["sha256"].values())):
         raise ValueError("invalid release")
@@ -67,9 +67,7 @@ def installed():
 
 def plan(release, current):
     app, system = current
-    # Newer local/SSH builds must never be replaced with older payloads.
-    if release["app"] < app:
-        return []
+    # An SSH build of one component must not hide updates to the other.
     portal, root, uki = names(release["app"], release["os"])
     files = [(release["app"], portal)] if release["app"] > app else []
     if release["os"] > system:

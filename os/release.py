@@ -24,22 +24,28 @@ def sign(release, key):
     return data
 
 
-def package(folder, version, key, previous=None):
-    system = previous["os"] if previous else version
-    if previous and version <= previous["app"]:
+def package(folder, version, key, kind, previous=None):
+    if kind not in ("app", "os", "full"):
+        raise ValueError("unknown release kind")
+    if previous is None and kind != "full":
+        raise ValueError("a component release needs a signed baseline")
+    if previous and version <= max(previous["app"], previous["os"]):
         raise ValueError("version must increase")
-    portal, root, uki = update.names(version, system)
+    app = previous["app"] if kind == "os" else version
+    system = previous["os"] if kind == "app" else version
     hashes = {}
-    for file in (portal, root, uki):
-        if previous and file != portal:
+    for file in update.names(app, system):
+        # Previous manifests were signature-checked before this call. Never
+        # substitute a locally rebuilt file for an already published version.
+        if previous and file in previous["sha256"]:
             hashes[file] = previous["sha256"][file]
-        else:
-            path = folder / file
-            if not 0 < path.stat().st_size < 2**31:
-                raise ValueError(f"invalid asset size: {file}")
-            with path.open("rb") as stream:
-                hashes[file] = hashlib.file_digest(stream, "sha256").hexdigest()
-    release = {"format": "frame-x86_64-v1", "app": version, "os": system, "sha256": hashes}
+            continue
+        path = folder / file
+        if not 0 < path.stat().st_size < 2**31:
+            raise ValueError(f"invalid asset size: {file}")
+        with path.open("rb") as stream:
+            hashes[file] = hashlib.file_digest(stream, "sha256").hexdigest()
+    release = {"format": "frame-x86_64-v1", "app": app, "os": system, "sha256": hashes}
     (folder / "frame.signed").write_bytes(sign(release, key))
 
 
@@ -48,7 +54,8 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("version")
     parser.add_argument("key", type=Path)
+    parser.add_argument("--kind", required=True, choices=("app", "os", "full"))
     parser.add_argument("--previous", type=Path)
     args = parser.parse_args()
     previous = update.verify(args.previous.read_bytes()) if args.previous else None
-    package(args.folder, args.version, args.key, previous)
+    package(args.folder, args.version, args.key, args.kind, previous)

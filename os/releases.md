@@ -11,10 +11,20 @@ The existing trusted-LAN model applies. Anyone able to use the local settings pa
 ## Publish from GitHub
 
 1. Keep the repository public so frames can fetch releases without storing tokens. Configure the Actions secret `FRAME_RELEASE_KEY` with the Ed25519 PEM corresponding to [release.pub](mkosi.profiles/disk/mkosi.extra/usr/lib/frame-os/release.pub). Back up the signing key securely. Changing this trust anchor requires a transition release signed with the old key or a local full deployment.
-2. From [Frame release](https://github.com/MoreShields/photo-frame/actions/workflows/release.yml), run the workflow on main. Select **full** for the first release, OS changes or a new runtime baseline. Select **app** only for compatible portal changes. Keep app extensions compatible with the installed Debian 13 base. A new OS must still merge the previous extension during trial boot.
-3. The workflow runs tests, builds in a clean checkout and signs in a separate job. It creates a draft tagged `vYYYYMMDD.HHMMSS` (UTC) and publishes it as latest after upload. Inspect failed drafts before retrying. Keep older full releases available while newer manifests reference them.
+2. From [Frame release](https://github.com/MoreShields/photo-frame/actions/workflows/release.yml), select **Run workflow** on main. Choose the release kind below. The default is **app**.
+3. The workflow runs tests, builds in a clean checkout and signs in a separate job. It creates a draft tagged `vYYYYMMDD.HHMMSS` (UTC) and publishes it as latest after upload. Inspect failed drafts before retrying. Keep releases available while any manifest references their files.
 
-A full release includes the compressed root, UKI, app extension and signed manifest. An app release includes the extension and a new manifest carrying forward the verified OS version and hashes. A frame that missed an OS release fetches that version's root and UKI directly. Only the latest extension is needed.
+| Kind | When to use it | New payloads | On a frame already current on the other component |
+| --- | --- | --- | --- |
+| **app** | Portal, slideshow or provider changes | App extension | Restarts the app and display without rebooting |
+| **os** | Kernel, drivers, updater or system services | Root filesystem and UKI | Reboots and keeps the installed app |
+| **full** | First release or coordinated changes | All three | Reboots and activates the new app after a healthy boot |
+
+Each release also carries one signed manifest. A single-component release verifies the previous manifest and retains the other component’s version and hashes. Frames compare each component independently, so a newer local build of one cannot hide an update to the other. A frame behind on both downloads both even when the latest release is app-only. The portal presents one update action.
+
+**Upgrade path for the original updater.** Before using **os** alone, install a **full** release from this revision or later on frames running OS `20261216.054009`. That initial updater rejects manifests where the OS version exceeds the app version. An app-only release works with that updater but cannot replace it. Frames that miss the transition can catch up after the next app or full release, or via a local full deployment.
+
+Keep extensions compatible with the installed Debian 13 runtime. A new OS must still merge the previous extension during trial boot. The OS-only build skips the app subimage and produces no provisioning disk. For local development use [SSH deployment](README.md#ssh-deployment).
 
 **Never upload a normal local disk build.** It contains SSH credentials. The public workflow disables autologin, omits operator credentials and checks the resulting root. Only update payloads are published. Before the first internet OS upgrade the updater preserves the existing host key and authorized keys in root-only storage under `/var/lib/frame-ssh`. A public root by itself is unsuitable for provisioning a blank disk.
 

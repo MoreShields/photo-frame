@@ -1,9 +1,11 @@
 #!/bin/sh
 set -eu
 
-# Bootstrap from the matching app without network access.
-install -Dm644 "$SRCDIR/images/photo-frame-app.raw.xz" \
-    "$BUILDROOT/usr/lib/frame-os/bundled/photo-frame-app_${FRAME_VERSION}.raw.xz"
+# Only installation images need a bundled app. OS updates keep the installed sysext.
+if [ "${FRAME_OS_ONLY:-0}" != 1 ]; then
+    install -Dm644 "$SRCDIR/images/photo-frame-app.raw.xz" \
+        "$BUILDROOT/usr/lib/frame-os/bundled/photo-frame-app_${FRAME_VERSION}.raw.xz"
+fi
 for timer in systemd-sysupdate.timer systemd-sysupdate-reboot.timer; do
     ln -sf /dev/null "$BUILDROOT/etc/systemd/system/$timer"
 done

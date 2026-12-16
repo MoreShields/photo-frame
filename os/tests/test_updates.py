@@ -31,11 +31,11 @@ class Updates(unittest.TestCase):
             self.addCleanup(p.stop)
         for name in update.names(FULL, FULL):
             (self.folder / name).write_text(name)
-        release.package(self.folder, FULL, self.key)
+        release.package(self.folder, FULL, self.key, "full")
         manifest = self.folder / "frame.signed"
         self.full = update.verify(manifest.read_bytes())
         (self.folder / update.names(APP, FULL)[0]).write_text("app")
-        release.package(self.folder, APP, self.key, self.full)
+        release.package(self.folder, APP, self.key, "app", self.full)
         self.data = manifest.read_bytes()
         self.latest = update.verify(self.data)
 
@@ -46,6 +46,38 @@ class Updates(unittest.TestCase):
         self.assertEqual(update.plan(self.latest, (APP, FULL)), [])
         self.assertEqual(update.plan(self.full, (APP, FULL)), [])
         self.assertEqual(self.latest["sha256"][root], hashlib.sha256(root.encode()).hexdigest())
+
+    def test_independent_releases(self):
+        system = "20261213.120000"
+        newer = "20261214.120000"
+        portal, root, uki = update.names(APP, system)
+        for name in (root, uki):
+            (self.folder / name).write_text(name)
+        (self.folder / portal).unlink()
+        release.package(self.folder, system, self.key, "os", self.latest)
+        manifest = self.folder / "frame.signed"
+        os_release = update.verify(manifest.read_bytes())
+        self.assertEqual(os_release["app"], APP)
+        self.assertEqual(os_release["os"], system)
+        self.assertEqual(os_release["sha256"][portal], self.latest["sha256"][portal])
+        for local in (APP, newer):
+            self.assertEqual(update.plan(os_release, (local, FULL)), [(system, root), (system, uki)])
+        self.assertEqual(update.plan(os_release, (FULL, newer)), [(APP, portal)])
+        self.assertEqual(update.plan(os_release, (newer, newer)), [])
+        new_portal = update.names(newer, system)[0]
+        (self.folder / new_portal).write_text(new_portal)
+        release.package(self.folder, newer, self.key, "app", os_release)
+        latest = update.verify(manifest.read_bytes())
+        self.assertEqual(update.plan(latest, (APP, system)), [(newer, new_portal)])
+        self.assertEqual(update.plan(latest, (APP, FULL)),
+                         [(newer, new_portal), (system, root), (system, uki)])
+        with self.assertRaisesRegex(ValueError, "increase"):
+            release.package(self.folder, system, self.key, "app", os_release)
+
+    def test_component_release_needs_baseline(self):
+        for kind in ("app", "os"):
+            with self.assertRaisesRegex(ValueError, "baseline"):
+                release.package(self.folder, APP, self.key, kind)
 
     def test_bad_signature(self):
         with self.assertRaises(subprocess.CalledProcessError):

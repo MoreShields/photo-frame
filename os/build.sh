@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Build the frame OS images (x86-64) on an Apple Silicon Mac with mkosi in Docker.
-# Usage: os/build.sh [app|full|build|clean]
+# Usage: os/build.sh [app|os|full|build|clean]
 #   app     only the app extension. Use this for a change in app/ only: about 45 s,
 #           and the frame needs no OS update and no restart.
 #           No operator key is necessary.
+#   os      public OS update only, without a bundled application or installer.
 #   full    disk OS and matching app for SSH deployment. Skips the PXE installer.
 #   build   also build the PXE installer (default when no argument is given).
 #
@@ -25,6 +26,7 @@ REPO="$(cd "$HERE/.." && pwd)"
 LOCAL="$HERE/local"
 OUT="$HERE/out"
 PROFILES="${FRAME_PROFILES:-netboot disk}"
+OS_ONLY=0
 KEEP_VERSIONS=3
 CACHE_VOLUME=photo-frame-mkosi-cache
 BUILDER_REPO=photo-frame-mkosi-builder
@@ -67,7 +69,7 @@ cmd_build() {
 
   local public=${FRAME_PUBLIC_BUILD:-0}
   if [[ $public == 1 ]]; then
-    [[ $PROFILES == disk || $PROFILES == app ]] || die "public builds support full or app only"
+    [[ $PROFILES == disk || $PROFILES == app ]] || die "public builds support full, os or app"
     unset FRAME_SSH_PUBKEY
     export FRAME_AUTOLOGIN=0
   fi
@@ -104,7 +106,7 @@ cmd_build() {
   fi
   docker run --rm --init --privileged --platform "$builder_platform" \
     -v "$REPO:/repo:ro" -v "$CACHE_VOLUME:/cache" -v "$OUT:/export" -v /out -v /var/tmp \
-    -e EXPORT_OWNER="$(id -u):$(id -g)" -e PUBLIC="$public" -e FRAME_SSH_PUBKEY -e VERSION="$version" -e PROFILES="$PROFILES" \
+    -e EXPORT_OWNER="$(id -u):$(id -g)" -e OS_ONLY="$OS_ONLY" -e PUBLIC="$public" -e FRAME_SSH_PUBKEY -e VERSION="$version" -e PROFILES="$PROFILES" \
     -e AUTOLOGIN="${FRAME_AUTOLOGIN:-0}" \
     "$BUILDER" bash -euo pipefail -c '
       mkdir -p /work /out /cache/packages
@@ -125,6 +127,8 @@ cmd_build() {
         operator=(--extra-tree "$secret:/")
       fi
 
+      dependencies=()
+      if [ "$OS_ONLY" = 1 ]; then dependencies=(--dependency base); fi
       autologin=no; [ "$AUTOLOGIN" = 1 ] && autologin=yes
       cd /work/os
       mkdir -p /export/.incoming
@@ -133,7 +137,7 @@ cmd_build() {
         mkdir -p "/out/$profile"
         mkosi --profile "$profile" --image-version "$VERSION" --output-dir "/out/$profile" \
               --package-cache-dir /cache/packages --environment FRAME_VERSION="$VERSION" --environment FRAME_PUBLIC_BUILD="$PUBLIC" \
-              "${operator[@]}" --autologin $autologin \
+              --environment FRAME_OS_ONLY="$OS_ONLY" "${dependencies[@]}" "${operator[@]}" --autologin $autologin \
               --force build
         o="/out/$profile/photo-frame_$VERSION"
         case "$profile" in
@@ -143,9 +147,12 @@ cmd_build() {
             cp /usr/lib/ipxe/snponly.efi /export/.incoming/snponly.efi
             cp "$o.efi" /export/.incoming/photo-frame.efi ;;
           disk)
-            mkdir -p /export/.incoming/disk /export/.incoming/sysupdate
-            cp "$o.raw.zst" /export/.incoming/disk/photo-frame.raw.zst
-            printf "%s\n" "$VERSION" > /export/.incoming/disk/photo-frame.version
+            mkdir -p /export/.incoming/sysupdate
+            if [ "$OS_ONLY" != 1 ]; then
+              mkdir -p /export/.incoming/disk
+              cp "$o.raw.zst" /export/.incoming/disk/photo-frame.raw.zst
+              printf "%s\n" "$VERSION" > /export/.incoming/disk/photo-frame.version
+            fi
             cp "$o.efi" "/export/.incoming/sysupdate/photo-frame_$VERSION.efi"
             # The payload holds only the erofs file system, not the empty rest of the slot,
             # so an update writes less to the eMMC. erofs block size is 2^(byte 1036),
@@ -169,7 +176,7 @@ cmd_build() {
             # systemd-sysupdate 257 writes .zst payloads without decompression. It decompresses .xz.
             head -c "$fs_bytes" /tmp/root.raw | xz -T0 -1 > "/export/.incoming/sysupdate/photo-frame_$VERSION.root.raw.xz"
             rm -f /tmp/root.raw
-            # The app system extension, from mkosi.images/photo-frame-app.
+            if [ "$OS_ONLY" = 1 ]; then continue; fi
             cp "/out/$profile/photo-frame-app.raw.xz" "/export/.incoming/sysupdate/photo-frame-app_$VERSION.raw.xz" ;;
           app)
             mkdir -p /export/.incoming/sysupdate
@@ -204,13 +211,17 @@ cmd_build() {
           | while read -r old; do rm -f "$old"; done
       done
       shasum -a 256 photo-frame_* photo-frame-app_* > SHA256SUMS)
-    printf '%s\n' "$version" > "$inc/app.version"
-    mv "$inc/app.version" "$OUT/app.version"
+    if [ "$OS_ONLY" != 1 ]; then
+      printf '%s\n' "$version" > "$inc/app.version"
+      mv "$inc/app.version" "$OUT/app.version"
+    fi
   fi
   rm -rf "$inc"
 
   echo "Done in $(( $(date +%s) - start ))s: version $version"
-  if [ "$PROFILES" = app ]; then
+  if [ "$OS_ONLY" = 1 ]; then
+    echo "OS update assets ready in $OUT/sysupdate"
+  elif [ "$PROFILES" = app ]; then
     echo "Next: os/deploy.sh app <frame>"
   elif [[ " $PROFILES " == *" disk "* ]]; then
     echo "Next: os/deploy.sh full <frame>"
@@ -221,7 +232,8 @@ cmd_build() {
 case "${1:-build}" in
   build) cmd_build ;;
   app) PROFILES=app; cmd_build ;;
+  os) PROFILES=disk; OS_ONLY=1; FRAME_PUBLIC_BUILD=1; cmd_build ;;
   full) PROFILES=disk; cmd_build ;;
   clean) cmd_clean ;;
-  *) echo "usage: $0 [app|full|build|clean]" >&2; exit 2 ;;
+  *) echo "usage: $0 [app|os|full|build|clean]" >&2; exit 2 ;;
 esac

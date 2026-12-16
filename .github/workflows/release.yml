@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: Build a full release first, then use app for portal-only changes
+        description: Choose app for the portal, os for the operating system, or full for both
         required: true
         type: choice
-        options: [full, app]
+        options: [app, os, full]
+        default: app
 
 permissions:
   contents: read
@@ -21,10 +22,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: |
@@ -39,7 +40,7 @@ jobs:
           FRAME_PUBLIC_BUILD: '1'
           KIND: ${{ inputs.kind }}
         run: os/build.sh "$KIND"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: payloads
           path: os/out/sysupdate/photo-frame*
@@ -55,10 +56,10 @@ jobs:
     env:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: payloads
           path: payloads
@@ -72,21 +73,26 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SIGNING_KEY" > "$key"
           extra=()
-          if [[ "$KIND" == app ]]; then
+          if [[ "$KIND" != full ]]; then
             curl -fsSL --proto '=https' --max-filesize 8192 -o previous.signed \
               "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/frame.signed"
             extra=(--previous previous.signed)
           fi
-          python3 os/release.py payloads "$VERSION" "$key" "${extra[@]}"
+          python3 os/release.py payloads "$VERSION" "$key" --kind "$KIND" "${extra[@]}"
       - name: Publish after all assets upload
         env:
           GH_TOKEN: ${{ github.token }}
+          KIND: ${{ inputs.kind }}
         run: |
+          app="payloads/photo-frame-app_$VERSION.raw.xz"
+          os=("payloads/photo-frame_$VERSION.efi" "payloads/photo-frame_$VERSION.root.raw.xz")
+          case "$KIND" in
+            app) title="App"; assets=("$app") ;;
+            os) title="OS"; assets=("${os[@]}") ;;
+            full) title="OS and app"; assets=("$app" "${os[@]}") ;;
+            *) exit 1 ;;
+          esac
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
-            --title "Photo frame $VERSION" --generate-notes payloads/frame.signed \
-            "payloads/photo-frame-app_$VERSION.raw.xz"
-          if [[ -f "payloads/photo-frame_$VERSION.efi" ]]; then
-            gh release upload "v$VERSION" "payloads/photo-frame_$VERSION.efi" \
-              "payloads/photo-frame_$VERSION.root.raw.xz"
-          fi
+            --title "Photo frame $title $VERSION" --generate-notes \
+            payloads/frame.signed "${assets[@]}"
           gh release edit "v$VERSION" --draft=false --latest
