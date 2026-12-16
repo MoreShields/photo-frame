@@ -77,6 +77,7 @@
   }
 
   function showLocation(loc) {
+    $("locationSummary").textContent = loc ? loc.name : "Not set";
     $("location").value = loc ? loc.zip : "";
     $("locationHelp").textContent = loc
       ? `${loc.name} · ${zoneLabel(loc.timeZone)}`
@@ -288,7 +289,7 @@
     saving = true;
     generation++;
     rail.inert = true;
-    form.querySelector(".fields").inert = true;
+    form.querySelectorAll(".fields").forEach((group) => { group.inert = true; });
     $("save").classList.add("busy");
     refresh();
     try {
@@ -308,7 +309,7 @@
       msg.classList.add("error");
     } finally {
       rail.inert = false;
-      form.querySelector(".fields").inert = false;
+      form.querySelectorAll(".fields").forEach((group) => { group.inert = false; });
       $("save").classList.remove("busy");
     }
   });

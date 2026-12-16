@@ -29,12 +29,21 @@
       <details class="settings-row">
         <summary><span>Display settings</span></summary>
         <div class="fields">
-          <div class="field interval-field"><label for="durationSlider">Time per slide</label>
+          <div class="field"><label for="durationSlider">Time per slide</label>
             <div class="duration"><input type="range" id="durationSlider" min="0" max="10" value="4"><input type="number" aria-label="Exact slide duration in seconds" id="interval" min="10" max="300" step="1" required aria-describedby="intervalHelp"><span aria-hidden="true">s</span></div>
             <p class="help error" id="intervalHelp" hidden>Enter 10–300 whole seconds.</p>
           </div>
           <label class="field inline pill-switch" for="captions">Show photo captions<input type="checkbox" role="switch" id="captions"></label>
-          <div class="field"><label for="location">ZIP code</label><input type="tel" id="location" class="zip" inputmode="numeric" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="12345" maxlength="5" aria-describedby="locationHelp"><p class="help" id="locationHelp">Sets the clock, calendar and weather.</p></div>
+        </div>
+      </details>
+      <details class="settings-row">
+        <summary><span>Location</span><small id="locationSummary"></small></summary>
+        <div class="fields">
+          <div class="field">
+            <label for="location">ZIP code</label>
+            <input type="tel" id="location" class="zip" inputmode="numeric" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="12345" maxlength="5" aria-describedby="locationHelp">
+            <p class="help" id="locationHelp">Sets the clock, calendar and weather.</p>
+          </div>
         </div>
       </details>
       <div class="savebar" id="savebar" aria-live="polite">

@@ -59,7 +59,7 @@ summary small { font-weight: 450; }
 summary::after { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: -3px 4px 0 3px; }
 details[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
 .fields, .account-body { padding: 0 3px 2rem; max-width: 680px; }
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; }
+.fields { display: grid; gap: 20px; }
 .field { display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; }
 .field label, .field.inline { font-size: .93rem; font-weight: 550; }
 .field.inline { justify-content: space-between; }
@@ -89,7 +89,6 @@ input[aria-invalid=true] { border-color: var(--error); }
 #durationSlider::-moz-range-track { height: 6px; background: var(--line); border-radius: 4px; }
 #durationSlider::-moz-range-progress { height: 6px; background: var(--accent); border-radius: 4px; }
 #durationSlider::-moz-range-thumb { width: 22px; height: 22px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); }
-.interval-field { grid-column: 1 / -1; }
 .fields .field.pill-switch { flex-direction: row; align-items: center; justify-content: space-between; }
 .duration span, .help, .fine { font-size: .875rem; }
 input[type=checkbox] { width: 20px; height: 20px; }
@@ -133,7 +132,6 @@ input[type=checkbox] { width: 20px; height: 20px; }
 .toast.show { opacity: 1; }
 @media (max-width: 620px) {
   .album { flex-basis: 58vw; }
-  .fields { grid-template-columns: 1fr; }
   .field.inline { flex-direction: row; align-items: center; justify-content: flex-start; }
   .gallery h1 { margin-bottom: 1.1rem; }
   .save-msg { max-width: 45vw; }
