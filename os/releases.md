@@ -1,6 +1,6 @@
 # Internet updates
 
-The frame checks [the latest stable release](https://github.com/MoreShields/photo-frame/releases/latest) shortly after boot and about every six hours, with up to five minutes of jitter. Failed checks retry after about 15 minutes. At the bottom of **Settings**, the version and update status appear beside a refresh icon. Tap refresh to check immediately. When **Needs update** appears, tap the download icon and confirm. Keep the frame powered. The display restarts and the frame may reboot. Checks alone never install anything.
+The frame checks [the latest stable release](https://github.com/MoreShields/photo-frame/releases/latest) shortly after boot and about every six hours, with up to five minutes of jitter. Failed checks retry after about 15 minutes. In **Settings**, tap the refresh icon to check immediately. When an update is available, the button changes to a download icon. Tap it and confirm. The installed version appears beside the QR code at the bottom of the page. Keep the frame powered. The display restarts and the frame may reboot. Checks alone never install anything.
 
 ## Enable existing frames
 

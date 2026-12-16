@@ -184,22 +184,14 @@
         <p id="calendarStatus" role="status"></p>
       </div>
     </details>
-    <section id="updates" aria-label="Software update" hidden>
-      <svg class="update-status-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"/><path id="updateMark"/>
+    <button class="btn" type="button" id="updates" aria-label="Check for updates" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="update-check" d="M20 10a8 8 0 0 0-14-3L4 10m0-6v6h6M4 14a8 8 0 0 0 14 3l2-3m0 6v-6h-6"/>
+        <path class="update-download" d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
       </svg>
-      <div class="update-info">
-        <span id="updateVersion"></span>
-        <small id="updateState" role="status"></small>
-      </div>
-      <button class="btn" type="button" id="updateCheck" aria-label="Check for updates" title="Check for updates">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-3L4 10m0-6v6h6M4 14a8 8 0 0 0 14 3l2-3m0 6v-6h-6"/></svg>
-      </button>
-      <button class="btn primary" type="button" id="updateInstall" aria-label="Install update" title="Install update" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-      </button>
-    </section>
+    </button>
     <footer class="settings-share">
+      <small id="updateVersion"></small>
       <span class="settings-qr" role="img" aria-label="Scan to open frame settings"></span>
     </footer>
   </main>

@@ -1,24 +1,19 @@
 (() => {
   "use strict";
-  const $ = id => document.getElementById(id);
-  const panel = $("updates"), check = $("updateCheck"), install = $("updateInstall");
+  const button = document.getElementById("updates");
+  const version = document.getElementById("updateVersion");
   const labels = {
-    idle: "Not checked yet", checking: "Checking…", available: "Needs update",
-    current: "Up to date", installing: "Updating…", check_failed: "Couldn’t check",
-    install_failed: "Update failed", unavailable: "Reconnecting…"
-  };
-  const marks = {
-    current: "m8 12 3 3 5-6",
-    available: "M12 16V8m-4 4 4-4 4 4",
-    error: "M12 7v6m0 3v.1",
-    waiting: "M12 7v5l3 2"
+    idle: "Check for updates", checking: "Checking for updates", available: "Install update",
+    current: "Up to date. Check again", installing: "Installing update",
+    check_failed: "Check failed. Try again", install_failed: "Update failed. Check again",
+    unavailable: "Reconnecting"
   };
   let timer, pending = false, confirming = false;
   async function request(action = "status") {
     if (pending || confirming) return;
     pending = true;
     clearTimeout(timer);
-    check.disabled = install.disabled = true;
+    button.disabled = true;
     let state = "unavailable";
     try {
       const response = await fetch("/api/update/" + action, {
@@ -30,21 +25,21 @@
       if (response.ok) {
         const data = await response.json();
         state = data.state;
-        if (data.version) $("updateVersion").textContent = "v" + data.version;
+        if (data.version) version.textContent = "v" + data.version;
       }
     } catch { /* A restart can interrupt the connection. */ }
-    if (state !== "unavailable") panel.hidden = false;
-    $("updateState").textContent = labels[state];
-    panel.dataset.state = state;
-    $("updateMark").setAttribute("d", marks[state] || (state.endsWith("_failed") ? marks.error : marks.waiting));
-    install.hidden = state !== "available";
+    if (state !== "unavailable") button.hidden = false;
     const busy = ["checking", "installing", "unavailable"].includes(state);
-    check.disabled = install.disabled = busy;
+    button.dataset.state = state;
+    button.classList.toggle("primary", state === "available");
+    button.setAttribute("aria-label", labels[state]);
+    button.setAttribute("aria-busy", String(busy));
+    button.disabled = busy;
     pending = false;
-    timer = setTimeout(() => request(), busy && !panel.hidden ? 3000 : 60000);
+    timer = setTimeout(() => request(), busy && !button.hidden ? 3000 : 60000);
   }
-  check.onclick = () => request("check");
-  install.onclick = async () => {
+  button.onclick = async () => {
+    if (button.dataset.state !== "available") return request("check");
     confirming = true;
     const ok = await confirmDialog({
       title: "Update your frame?", action: "Update",
