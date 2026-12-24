@@ -72,11 +72,13 @@ Exported API (everything else is private)
         Plain snapshot of the last *usable* manifest: ``albums`` is a list of
         ``SnapshotAlbum(id, name, photo_ids)`` covering every known album;
         only selected albums carry ``photo_ids``. ``photos`` is a dict id ->
-        ``SnapshotPhoto(id, path, content_type, width, height, taken_at)``
+        ``SnapshotPhoto(id, path, content_type, width, height, taken_at,
+        city, state, country)``
         holding only photos that are members of a selected album and have a
         cached rendition on disk; ``path`` is absolute under ``root``,
         ``width``/``height`` are positive ints (as displayed) and ``taken_at``
-        is a timezone-aware datetime. The shape is attribute-compatible with
+        is a timezone-aware datetime. ``city``, ``state`` and ``country`` are
+        full names or None. The shape is attribute-compatible with
         importers that read ``id``/``name``/``photo_ids`` and
         ``id``/``path``/``width``/``height``/``taken_at``. Keeps serving the
         last manifest while offline or awaiting re-auth.
@@ -149,15 +151,21 @@ A completed refresh reconciles removals; interrupted syncs keep usable photos. C
 no longer referenced are deleted after each successful refresh. An empty
 selection downloads nothing. Photos that do not fit within the cache budget are
 left out (and counted in the status message).
+
+Places: the coordinates of a photo become a city name on the frame itself (see
+``places``). Coordinates are never stored, logged or sent.
 """
+import base64
 import hashlib
 import logging
 import os
 import pathlib
+import plistlib
 import re
 import shutil
 import threading
 import time
+from .places import nearest_city
 from .provider_files import (atomic_write as _atomic_write, image_info, private_dir as _private_dir,
                              read_json as _read_json, write_json as _write_json)
 from collections import deque
@@ -197,6 +205,7 @@ CODE_TTL = 10 * 60                        # pending 2FA challenge lifetime
 MAX_CODE_ATTEMPTS = 5
 HTTP_TIMEOUT = (15, 60)                   # connect/read seconds for pyicloud's session
 PREVIEW_VERSIONS = ("medium", "thumb", "original")
+PLACE_KEYS = ("city", "state", "country")
 MAX_USERNAME_LEN = 254
 MAX_PASSWORD_LEN = 1024
 
@@ -401,6 +410,25 @@ def _taken_at(asset):
     return t
 
 
+def _coordinates(record):
+    """(latitude, longitude) values of a CloudKit asset record; not validated."""
+    raw = _record_field(record, "locationEnc")
+    if raw:
+        # Typed records hold the plist bytes; raw records hold them as base64 text.
+        location = plistlib.loads(base64.b64decode(raw) if isinstance(raw, str) else raw)
+        return location.get("lat"), location.get("lon")
+    return _record_field(record, "locationLatitude"), _record_field(record, "locationLongitude")
+
+
+def _place(asset):
+    """Manifest place fields for the asset; all None if the place is unknown."""
+    try:
+        place = nearest_city(*_coordinates(asset.asset_record))
+    except Exception:
+        place = None  # A location that cannot be read must not stop the photo.
+    return dict(zip(PLACE_KEYS, place or (None, None, None)))
+
+
 def _empty_manifest():
     return {"albums": [], "members": {}, "photos": {}, "refreshedAt": None, "skipped": 0}
 
@@ -432,7 +460,7 @@ def _clean_manifest(doc):
         if t.tzinfo is None:
             continue
         out["photos"][pid] = {k: m.get(k) for k in ("file", "type", "width", "height", "takenAt",
-                                                     "bytes", "fp")}
+                                                     "bytes", "fp") + PLACE_KEYS}
     members = doc.get("members") if isinstance(doc.get("members"), dict) else {}
     for aid, ids in members.items():
         if aid in seen and isinstance(ids, list):
@@ -488,15 +516,18 @@ def _album_tag(album):
 
 class SnapshotPhoto(object):
     """One cached rendition. ``path`` is absolute; ``taken_at`` is tz-aware."""
-    __slots__ = ("id", "path", "content_type", "width", "height", "taken_at")
+    __slots__ = ("id", "path", "content_type", "width", "height", "taken_at") + PLACE_KEYS
 
-    def __init__(self, id, path, content_type, width, height, taken_at):
+    def __init__(self, id, path, content_type, width, height, taken_at, city, state, country):
         self.id = id
         self.path = path
         self.content_type = content_type
         self.width = width
         self.height = height
         self.taken_at = taken_at
+        self.city = city
+        self.state = state
+        self.country = country
 
     def is_readable(self):
         try:
@@ -875,7 +906,8 @@ class ICloudProvider(object):
                     if pid not in photos:
                         photos[pid] = SnapshotPhoto(pid, os.path.join(self.cache_dir, meta["file"]),
                                                     meta["type"], meta["width"], meta["height"],
-                                                    datetime.fromisoformat(meta["takenAt"]))
+                                                    datetime.fromisoformat(meta["takenAt"]),
+                                                    *(meta[k] for k in PLACE_KEYS))
                     ids.append(pid)
             albums.append(SnapshotAlbum(a["id"], a["name"], ids))
         return Snapshot(albums, photos)
@@ -1572,7 +1604,7 @@ class ICloudProvider(object):
         if res is None:
             return None
         fp = "%s:%s:%s" % (version, getattr(res, "checksum", None) or "", getattr(res, "size", None) or "")
-        taken = _taken_at(asset).isoformat()
+        taken, place = _taken_at(asset).isoformat(), _place(asset)
         if old and old.get("fp") == fp:
             path = os.path.join(self.cache_dir, old["file"])
             try:
@@ -1582,7 +1614,7 @@ class ICloudProvider(object):
             if size is not None:
                 if size > budget:
                     return None
-                return dict(old, takenAt=taken, bytes=size)
+                return dict(old, takenAt=taken, bytes=size, **place)
         declared = getattr(res, "size", None)
         if isinstance(declared, int) and (declared > MAX_FILE_BYTES or declared > budget):
             return None
@@ -1595,8 +1627,8 @@ class ICloudProvider(object):
         ctype, ext, width, height = info
         name = "%s.%s" % (pid[len(ID_PREFIX):], ext)
         _atomic_write(os.path.join(self.cache_dir, name), data)
-        return {"file": name, "type": ctype, "width": width, "height": height,
-                "takenAt": taken, "bytes": len(data), "fp": fp}
+        return dict(place, file=name, type=ctype, width=width, height=height,
+                    takenAt=taken, bytes=len(data), fp=fp)
 
     def _purge_cache(self, keep):
         try:

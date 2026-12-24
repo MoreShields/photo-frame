@@ -8,19 +8,24 @@ quirk that authenticate(force_refresh=True) still accepts a saved trust token
 before checking the password. A fake password store stands in for the
 caller-supplied one. No network, no Apple account, no real credentials.
 """
+import base64
+import http.client
+import json
 import logging
 import os
 import pathlib
+import plistlib
 import stat
 import struct
 import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
-from helpers import PNG_1PX, TempDirTestCase
+from helpers import PNG_1PX, TempDirTestCase, start_server
 from server import FrameApp
-from photoframe import icloud, slides
+from photoframe import icloud, places, slides
 from photoframe.catalog import Catalog, provider_photo_id
 from photoframe.icloud import ICLOUD_ID_RE, ICloudProvider, InvalidInput, StateConflict
 
@@ -78,6 +83,12 @@ class Asset(object):
         self.resources = {"medium": Res(data if data is not None else jpeg(w, h))}
         if data is None:
             self.resources["thumb"] = Res(jpeg(w // 10, h // 10), checksum="t-" + aid)
+
+    def locate(self, lat, lon):
+        """Set the location as a raw CloudKit record holds it: a base64 binary plist."""
+        raw = plistlib.dumps({"lat": lat, "lon": lon, "alt": 1.0}, fmt=plistlib.FMT_BINARY)
+        self.asset_record["fields"]["locationEnc"] = {
+            "type": "ENCRYPTED_BYTES", "value": base64.b64encode(raw).decode("ascii")}
 
     def download(self, version="original"):
         self.apple.check_network()
@@ -1013,6 +1024,134 @@ class PasswordStoreTests(ProviderFixture):
         for secret in (PASSWORD, CODE, self.USER):
             self.assertNotIn(secret, joined)
         self.assert_no_secret_on_disk(PASSWORD, CODE)
+
+
+class PlaceTests(ProviderFixture):
+    PORTLAND, KYOTO = (45.5202, -122.6742), (35.0116, 135.7681)
+
+    def sync(self, p):
+        """Refresh and return {asset id: (city, state, country)} for the Trip album."""
+        p.refresh_now()
+        self.wait(p)
+        return self.places(p)
+
+    def places(self, p):
+        photos = p.catalog().photos
+        return {a.id: (m.city, m.state, m.country) for a in self.trip.assets
+                for m in [photos[icloud.photo_id_for(a.id)]]}
+
+    def start(self):
+        p = self.provider()
+        self.connect(p)
+        p.set_selected([self.album_id(p, "REC-TRIP")])
+        self.wait(p)
+        return p
+
+    def test_place_follows_the_location_without_a_new_download(self):
+        self.p1.locate(*self.PORTLAND)
+        p = self.start()
+        none = (None, None, None)
+        self.assertEqual(self.places(p), {"A1": ("Portland", "Oregon", "United States"), "A2": none})
+        self.p1.locate(*self.KYOTO)
+        self.assertEqual(self.sync(p)["A1"], ("Kyoto", "Kyoto", "Japan"))
+        del self.p1.asset_record["fields"]["locationEnc"]
+        self.assertEqual(self.sync(p)["A1"], none)
+        self.assertEqual(sorted(self.apple.downloads), ["A1", "A2"])
+
+    def test_old_manifest_gets_places_and_places_survive_a_restart(self):
+        p = self.start()
+        p.close()
+        doc = icloud._read_json(p.manifest_path)
+        for meta in doc["photos"].values():
+            for key in ("city", "state", "country"):
+                meta.pop(key, None)
+        icloud._write_json(p.manifest_path, doc)
+        self.p1.locate(*self.PORTLAND)
+        self.apple.downloads = []
+        q = self.provider()
+        self.wait(q, lambda s: s["state"] == "connected")
+        self.assertEqual(self.places(q)["A1"], ("Portland", "Oregon", "United States"))
+        self.assertEqual(self.apple.downloads, [])
+        q.close()
+        offline = self.provider(autostart=False)
+        self.assertEqual(self.places(offline)["A1"], ("Portland", "Oregon", "United States"))
+
+    def test_bad_locations_never_skip_a_photo(self):
+        def enc(value):
+            return {"locationEnc": {"type": "ENCRYPTED_BYTES", "value": value}}
+
+        def plist(value):
+            return enc(base64.b64encode(plistlib.dumps(value)).decode("ascii"))
+        bad = [enc("%%%"), enc(""), enc(None), enc(7), enc("bm90IGEgcGxpc3Q="), {"locationEnc": "x"},
+               plist([1, 2]), plist({}), plist({"lat": 45.5}), plist({"lat": "45.5", "lon": "-122.6"}),
+               plist({"lat": 0.0, "lon": 0.0}), plist({"lat": float("nan"), "lon": 1.0}),
+               plist({"lat": 91.0, "lon": 1.0}), plist({"lat": 45.5, "lon": float("inf")})]
+        self.trip.assets = []
+        for i, fields in enumerate(bad):
+            asset = Asset(self.apple, "B%d" % i, TAKEN)
+            asset.asset_record["fields"].update(fields)
+            self.trip.assets.append(asset)
+        no_record = Asset(self.apple, "NR", TAKEN)
+        no_record.asset_record = None
+        self.trip.assets.append(no_record)
+        p = self.start()
+        self.assertEqual(set(self.places(p).values()), {(None, None, None)})
+        self.assertEqual(p.status()["photoCount"], len(bad) + 1)
+
+    def test_other_field_forms(self):
+        raw = plistlib.dumps({"lat": 35.0116, "lon": 135.7681})
+        for fields in ({"locationEnc": {"value": raw}},
+                       {"locationLatitude": {"type": "DOUBLE", "value": 35.0116},
+                        "locationLongitude": {"type": "DOUBLE", "value": 135.7681}}):
+            self.p1.asset_record["fields"] = fields
+            self.assertEqual(icloud._place(self.p1)["city"], "Kyoto")
+
+    def test_typed_cloudkit_record(self):
+        try:
+            from pyicloud.common.cloudkit import CKRecord
+        except ImportError:
+            self.skipTest("pyicloud is not installed")
+        self.p1.locate(*self.KYOTO)
+        self.p1.asset_record = CKRecord.model_validate(
+            {"recordName": "A1", "recordType": "CPLAsset", "fields": self.p1.asset_record["fields"]})
+        self.assertEqual(icloud._place(self.p1)["city"], "Kyoto")
+
+    def test_missing_city_file_does_not_stop_the_sync(self):
+        self.p1.locate(*self.PORTLAND)
+        with mock.patch.object(places, "DATA_PATH", os.path.join(self.tmp, "none.gz")):
+            p = self.start()
+        self.assertEqual(p.status()["photoCount"], 2)
+        self.assertEqual(self.places(p)["A1"], (None, None, None))
+
+    def test_coordinates_are_not_stored_and_places_are_not_logged(self):
+        self.p1.locate(*self.PORTLAND)
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+        with self.assertLogs(level=logging.DEBUG) as logs:
+            p = self.start()
+        with open(p.manifest_path, encoding="utf-8") as fh:
+            manifest = fh.read()
+        self.assertIn("Portland", manifest)
+        for text in ("45.5", "122.6"):
+            self.assertNotIn(text, manifest)
+        for text in ("45.5", "122.6", "Portland"):
+            self.assertNotIn(text, "\n".join(logs.output))
+
+    def test_slide_caption_over_http(self):
+        self.p1.locate(*self.PORTLAND)
+        self.trip.assets = [self.p1]
+        p = self.provider()
+        self.connect(p)
+        app = FrameApp(self.state_dir(), catalog_path=None, icloud_provider=p)
+        port = start_server(self, app)
+        app.album_list()
+        app.update_settings({"selectedAlbums": [self.album_id(p, "REC-TRIP")]})
+        self.wait(p)
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.request("GET", "/api/slide")
+        photo, = json.loads(conn.getresponse().read())["photos"]
+        self.assertEqual((photo["place"], photo["date"]), ("Portland, OR", "2024-04-02"))
 
 
 class HelperTests(unittest.TestCase):
