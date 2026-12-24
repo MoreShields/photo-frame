@@ -22,7 +22,13 @@
 
     <form id="form" novalidate aria-busy="true">
       <section aria-labelledby="h-albums" class="gallery">
-        <h1 id="h-albums">Albums</h1>
+        <div class="gallery-head">
+          <h1 id="h-albums">Albums</h1>
+          <div class="album-actions" id="albumActions" hidden>
+            <button class="btn" type="button" id="selectAll" aria-label="Select all albums" aria-controls="albums">Select all</button>
+            <button class="btn" type="button" id="clearAll" aria-label="Clear all albums" aria-controls="albums">Clear all</button>
+          </div>
+        </div>
         <div id="albums" class="albums" role="group" aria-labelledby="h-albums"></div>
       </section>
 
@@ -49,7 +55,7 @@
       <div class="savebar" id="savebar" aria-live="polite">
         <div class="savebar-inner">
           <span class="save-msg" id="saveMsg">No changes</span>
-          <button class="btn ghost" type="button" id="discard" disabled>Discard</button>
+          <button class="btn icon" type="button" id="discard" aria-label="Discard changes" title="Discard changes" disabled>×</button>
           <button class="btn primary" type="submit" id="save" disabled>Save changes</button>
         </div>
       </div>

@@ -247,6 +247,10 @@
       slider.style.setProperty("--fill", (100 * slider.value / slider.max) + "%");
       slider.setAttribute("aria-valuetext", seconds + " seconds");
     }
+    const boxes = [...rail.querySelectorAll("input")];
+    $("albumActions").hidden = !boxes.length;
+    $("selectAll").disabled = saving || boxes.every((box) => box.checked);
+    $("clearAll").disabled = saving || !boxes.some((box) => box.checked);
     const bar = $("savebar");
     bar.classList.toggle("show", count > 0 || saving);
     $("save").disabled = saving || !count || errs.length > 0;
@@ -283,6 +287,13 @@
   form.addEventListener("input", refresh);
 
   $("discard").addEventListener("click", () => { if (saved) fill(saved); });
+
+  function setAllAlbums(checked) {
+    for (const input of rail.querySelectorAll("input")) input.checked = checked;
+    refresh();
+  }
+  $("selectAll").addEventListener("click", () => setAllAlbums(true));
+  $("clearAll").addEventListener("click", () => setAllAlbums(false));
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
