@@ -206,7 +206,7 @@ class HttpTests(TempDirTestCase):
         self.assertEqual(restarted.settings_view()["intervalSeconds"], 15)
 
     def test_patch_validation_errors(self):
-        for body in ({"intervalSeconds": 1}, {"albums": []}, [1], {"selectedAlbums": ["x"]},
+        for body in ({"intervalSeconds": 1}, {"albums": []}, [1], {"selectedAlbums": "x"},
                      {"location": "99999"}, {"location": "Austin"}, {"location": "a\x07b"}, {"timeZone": "UTC"}):
             status, resp = self.patch(body)
             self.assertEqual(status, 400, body)

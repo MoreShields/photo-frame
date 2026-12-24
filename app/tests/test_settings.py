@@ -55,6 +55,11 @@ class SettingsStoreTests(TempDirTestCase):
         s.update({"selectedAlbums": ["fixture:family-shared"]})
         self.assertEqual(self.store().get()["selectedAlbums"], ["fixture:family-shared"])
 
+    def test_unavailable_album_does_not_stop_a_save(self):
+        patch = {"selectedAlbums": ["fixture:gone", "fixture:family-shared"], "intervalSeconds": 60}
+        saved = self.store().update(patch)
+        self.assertEqual((saved["selectedAlbums"], saved["intervalSeconds"]), (["fixture:family-shared"], 60))
+
     def test_old_timings_clamp_to_inclusive_limits(self):
         store = self.store()
         for previous, limit in ((5, 10), (3600, 300)):
@@ -74,7 +79,7 @@ class SettingsStoreTests(TempDirTestCase):
             {"location": dict(AUSTIN, name="x" * 500)}, {"location": dict(AUSTIN, latitude=91)},
             {"location": dict(AUSTIN, longitude=True)}, {"location": dict(AUSTIN, extra=1)},
             {"location": dict(AUSTIN, zip="7870")}, {"location": dict(AUSTIN, zip=78701)},
-            {"weatherLocation": "Oslo"}, {"selectedAlbums": ["nope"]},
+            {"weatherLocation": "Oslo"},
             {"selectedAlbums": "fixture:japan-2024"}, {"albums": []}, {"bogus": 1},
             {"intervalSeconds": 20, "bogus": 1}, [], "x",
         ]

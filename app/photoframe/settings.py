@@ -134,7 +134,7 @@ class SettingsStore(object):
             if key not in stored:
                 continue
             try:
-                data.update(self._validate({key: stored[key]}, drop_unknown_albums=True))
+                data.update(self._validate({key: stored[key]}))
             except ValidationError as exc:
                 log.warning("ignoring stored %s: %s", key, exc)
         return data
@@ -169,7 +169,7 @@ class SettingsStore(object):
         src = self._known_source
         return list(src() if callable(src) else src)
 
-    def _validate(self, patch, drop_unknown_albums=False):
+    def _validate(self, patch):
         out = {}
         for key, value in patch.items():
             if key == "selectedAlbums":
@@ -177,15 +177,11 @@ class SettingsStore(object):
                     raise ValidationError("selectedAlbums must be a list of album ids")
                 known = self._known()
                 known_set = set(known)
-                unknown = [v for v in value if v not in known_set]
-                if unknown and not drop_unknown_albums:
-                    raise ValidationError("unknown album ids: %s" % ", ".join(sorted(set(unknown))))
                 chosen = set(value)
                 ordered = [a for a in known if a in chosen]  # catalog order, deduped
-                if drop_unknown_albums:  # loading: keep provider ids not listed yet
-                    for v in value:
-                        if v not in known_set and v.startswith(self._preserve) and v not in ordered:
-                            ordered.append(v)
+                for v in value:  # drop unlisted ids, but keep those of a provider
+                    if v not in known_set and v.startswith(self._preserve) and v not in ordered:
+                        ordered.append(v)
                 out[key] = ordered
             elif key == "intervalSeconds":
                 out[key] = _clean_interval(value)

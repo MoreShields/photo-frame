@@ -343,7 +343,7 @@ class SlideshowTests(Base):
         urls = self.slide_urls(120)
         self.assertIn("/media/" + provider_photo_id("icloud", "asset/3"), urls)
         self.assertIn("/media/cannon-beach-rock", urls)
-        self.assertEqual(self.call("PATCH", "/api/settings", {"selectedAlbums": ["icloud:nope"]})[0], 400)
+        self.assertEqual(self.call("PATCH", "/api/settings", {"selectedAlbums": ["icloud:nope"]})[0], 200)
 
     def test_selection_survives_expiry_restart_and_outage(self):
         self.connect()
