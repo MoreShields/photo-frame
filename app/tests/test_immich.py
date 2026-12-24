@@ -167,23 +167,40 @@ class ImmichTests(TempDirTestCase):
         self.assertEqual(self.slide(), [])
         self.assertEqual(self.request("GET", second["url"])[0], 404)
 
-    def test_starters_only_without_accounts(self):
+    def test_starters_join_until_two_albums_have_photos(self):
         directory = Path(self.tmp, "starter-photos")
         directory.mkdir()
         (directory / "family.PNG").write_bytes(PNG_1PX)
-        self.assertEqual(self.slide(), [])  # iCloud connected without selections
-        self.cloud.state = "disconnected"
-        starter, = self.slide()
+        starter, = self.slide()  # iCloud connected without selections
         self.assertEqual(self.request("GET", starter["url"]), (200, PNG_1PX))
+
+        def shown():
+            return {p["url"] for _ in range(60) for p in self.slide()}
+
         self.connect()
-        self.assertEqual(self.slide(), [])
+        self.assertEqual(self.slide(), [starter])
+        self.select(self.a)
+        self.eventually(lambda: self.app.current_catalog().photos)
+        album_photo, = ("/media/" + pid for pid in self.app.current_catalog().photos)
+        self.assertEqual(shown(), {starter["url"], album_photo})
+        self.assertEqual(self.request("GET", starter["url"]), (200, PNG_1PX))
+        self.assertEqual(self.request("GET", album_photo), (200, PNG_1PX))
+        self.assertNotIn("starter", json.dumps(self.request("GET", "/api/settings")[1]))
+
+        self.db.block.clear()
+        self.select(self.a, VAC)  # one Immich album and one iCloud album
+        self.assertNotIn(starter["url"], shown())
         self.assertEqual(self.request("GET", starter["url"])[0], 404)
+
+        self.db.albums[B] = []
+        self.db.block.set()
+        self.select(self.a, self.b)  # an album without photos does not count
+        self.eventually(lambda: starter["url"] in shown())
+
         self.db.outage = True
         self.provider.wake.set()
         self.eventually(lambda: self.provider.status()["state"] == "offline")
-        self.assertEqual(self.slide(), [])
-        self.request("POST", "/api/immich/disconnect", {})
-        self.assertEqual(self.slide(), [starter])
+        self.assertEqual(shown(), {starter["url"], album_photo})
 
     def test_offline_restart_and_revocation(self):
         self.connect()

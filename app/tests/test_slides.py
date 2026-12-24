@@ -121,6 +121,13 @@ class PairingTests(TempDirTestCase):
         ])
         self.assertEqual(ids(slides.pick_slide(cat, ["trip"], self.always_first())), ["p", "near"])
 
+    def test_undated_portraits_are_shown_alone(self):
+        cat = self.load([photo("p", "2024-05-10T12:00:00+00:00"), photo("undated", "2024-05-11T12:00:00+00:00")])
+        cat.photos["undated"].taken_at = None
+        photos = list(cat.photos.values())
+        for p in photos:
+            self.assertIsNone(slides.find_partner(p, photos))
+
     def test_city_then_country_then_time(self):
         cat = self.load([
             photo("p", "2024-05-10T12:00:00+00:00", city="Rome", country="Italy"),

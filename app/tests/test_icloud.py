@@ -343,7 +343,7 @@ class ICloudProviderTests(ProviderFixture):
         self.assertEqual(app.slide_view()["photos"], [starter])
         p.verify(CODE)
         self.wait(p, lambda s: s["state"] == "connected")
-        self.assertEqual(app.slide_view()["photos"], [])
+        self.assertEqual(app.slide_view()["photos"], [starter])
         p.close()
         resumed = self.provider(autostart=False)
         self.assertTrue(resumed.has_account())

@@ -69,7 +69,6 @@ import logging
 import mimetypes
 import os
 import platform
-import random
 import re
 import shutil
 import socket
@@ -84,7 +83,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
-from photoframe.catalog import PHOTO_ID_RE, Catalog, provider_album_id, starter_photos  # noqa: E402
+from photoframe.catalog import PHOTO_ID_RE, Album, Catalog, provider_album_id, starter_photos  # noqa: E402
 from photoframe.settings import SettingsStore, ValidationError  # noqa: E402
 from photoframe.immich import FORMATS, ImmichError, ImmichProvider
 from photoframe.calendars import Calendars, CalendarError
@@ -101,6 +100,9 @@ MAX_BODY = 16 * 1024
 MEDIA_PREFIX = "/media/"
 STATIC_PREFIX = "/static/"
 ALBUMS_PREFIX, COVER_SUFFIX = "/api/albums/", "/cover"
+# Starter photos are in the slideshow until this number of selected albums have photos.
+STARTER_ALBUM_LIMIT = 2
+STARTER_ALBUM = "starter"  # internal album id, never listed in the settings
 MAX_ALBUM_ID = 300
 JPEG_MAGIC = b"\xff\xd8\xff"
 PAGES = {"/": "index.html", "/settings": "settings.html"}
@@ -665,26 +667,22 @@ class FrameApp(object):
             "weather": self.weather.view(),
         }
 
-    def _starters(self, selected, requested_id=None):
-        # A configured but empty, syncing or offline account owns playback too.
-        if selected or (self.immich and self.immich.status()["state"] != "disconnected"):
+    def _starters(self, catalog, selected, requested_id=None):
+        """Starter photos by id. Empty when enough selected albums have photos."""
+        if slides.albums_with_photos(catalog, selected) >= STARTER_ALBUM_LIMIT:
             return {}
-        directory = os.path.join(self.state_dir, "starter-photos")
-        if not os.path.isdir(directory):
-            return {}
-        if self.icloud and self.icloud.provider.has_account():
-            return {}
-        return starter_photos(directory, requested_id)
+        return starter_photos(os.path.join(self.state_dir, "starter-photos"), requested_id)
 
     def slide_view(self):
         data = self.settings.get()
         kwargs = {"rng": self.rng} if self.rng is not None else {}
         selected = data["selectedAlbums"]
-        photos = slides.pick_slide(self.current_catalog(), selected, **kwargs)
-        if not photos:
-            starters = self._starters(selected)
-            if starters:
-                photos = [(self.rng or random).choice(list(starters.values()))]
+        catalog = self.current_catalog()
+        starters = self._starters(catalog, selected)
+        if starters:
+            catalog = Catalog.merge(catalog, Catalog([Album(STARTER_ALBUM, "", list(starters))], starters))
+            selected = selected + [STARTER_ALBUM]
+        photos = slides.pick_slide(catalog, selected, **kwargs)
         return {
             "photos": [slides.describe(p, MEDIA_PREFIX) for p in photos],
             "intervalSeconds": data["intervalSeconds"],
@@ -698,7 +696,7 @@ class FrameApp(object):
         selected = self.settings.get()["selectedAlbums"]
         catalog = self.current_catalog()
         if photo_id not in slides.eligible_photo_ids(catalog, selected):
-            return self._starters(selected, photo_id).get(photo_id)
+            return self._starters(catalog, selected, photo_id).get(photo_id)
         photo = catalog.photos.get(photo_id)
         return photo if photo is not None and photo.is_readable() else None
 

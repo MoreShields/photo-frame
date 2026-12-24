@@ -25,6 +25,13 @@ def eligible_entries(catalog, selected_album_ids):
     return entries
 
 
+def albums_with_photos(catalog, selected_album_ids):
+    """Number of selected albums with at least one readable photo."""
+    albums = (catalog.albums_by_id.get(aid) for aid in selected_album_ids)
+    return sum(any(catalog.photos[pid].is_readable() for pid in album.photo_ids)
+               for album in albums if album is not None)
+
+
 def eligible_photo_ids(catalog, selected_album_ids):
     ids = set()
     for aid in selected_album_ids:
@@ -47,11 +54,13 @@ def find_partner(photo, candidates):
 
     Look within 3 days, then 14. Within a window prefer same city, then same
     country, then nearest capture time. Partners must be distinct photos taken
-    at least 10 minutes apart.
+    at least 10 minutes apart. A photo with no capture time has no partner.
     """
+    if photo.taken_at is None:
+        return None
     pool = []
     for c in candidates:
-        if c.id == photo.id or not c.is_portrait:
+        if c.id == photo.id or not c.is_portrait or c.taken_at is None:
             continue
         gap = abs(c.taken_at - photo.taken_at)
         if gap >= MIN_PAIR_GAP:
