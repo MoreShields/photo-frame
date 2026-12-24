@@ -39,6 +39,7 @@ button:disabled { opacity: .42; cursor: default; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: transform .35s ease, opacity .25s ease; }
 .cover img.ready { opacity: 1; }
 @media (hover: hover) { .album:hover .cover img { transform: scale(1.035); } }
+.source { position: absolute; left: 7px; top: 7px; width: 20px; height: 20px; fill: #fff; filter: drop-shadow(0 0 1px #0009) drop-shadow(0 1px 3px #0008); }
 .tick {
   position: absolute; right: 12px; bottom: 12px; width: 29px; height: 29px; border-radius: 100%;
   display: grid; place-items: center; border: 2px solid #fff; background: #24262160; box-shadow: 0 1px 4px #0004;
@@ -48,7 +49,7 @@ button:disabled { opacity: .42; cursor: default; }
 .album input:checked + .cover { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
 .album input:focus-visible + .cover, :focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .name { display: block; padding: .8rem .1rem 0; font-weight: 570; font-size: 1.04rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.album-id, small, .help, .fine, .empty { color: var(--muted); }
+small, .help, .fine, .empty { color: var(--muted); }
 .empty { margin: 1rem 0; }
 .settings-row { border-top: 1px solid var(--line); }
 #calendars { border-bottom: 1px solid var(--line); }
