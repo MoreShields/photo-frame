@@ -874,12 +874,14 @@ html[data-view] .agenda.none {
 }
 .radial svg { position: relative; display: block; overflow: visible; }
 
-.slice path {
+.slice > path {
   fill: rgba(255, 255, 255, 0.05);
   stroke: var(--line);
   stroke-width: 1;
   transition: fill 0.12s ease, stroke 0.12s ease;
 }
+.slice { animation: sheet-fade 0.14s ease-out; }
+.slice.free > path { fill: none; stroke: rgba(255, 255, 255, 0.06); }
 .slice-icon {
   fill: none;
   stroke: var(--text-2);
@@ -895,7 +897,7 @@ html[data-view] .agenda.none {
 }
 .slice.current .slice-icon { stroke: var(--accent); }
 .slice.current text { fill: var(--accent); }
-.slice.pick path { fill: rgba(79, 142, 247, 0.3); stroke: var(--accent); }
+.slice.pick > path { fill: rgba(79, 142, 247, 0.3); stroke: var(--accent); }
 .slice.pick .slice-icon { stroke: #fff; }
 .slice.pick text { fill: #fff; }
 
@@ -958,7 +960,7 @@ html[data-view] .agenda.none {
   .week-sheet { animation: none; }
   .wk { transition: none; }
   .wk:active { transform: none; }
-  .radial, .radial-ring { animation: none; }
+  .radial, .radial-ring, .slice { animation: none; }
 }
 
 /* No pull-to-refresh, and no browser back or forward by a sideways swipe. */
