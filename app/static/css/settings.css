@@ -98,6 +98,12 @@ input[type=checkbox] { width: 20px; height: 20px; }
 .field + .field, .fine, .ic-wait, .ic-actions { margin-top: 1rem; }
 .fields .field { margin: 0; }
 .ic-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#immich .account-body { max-width: none; padding-bottom: 1.25rem; }
+#imConnect { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+#imConnect .field { flex: 1 1 220px; }
+#imConnect .field, #imConnect .ic-actions { margin: 0; }
+#imMessage { margin: .75rem 0 0; }
+#imMessage:empty { margin: 0; }
 .pill-switch { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; cursor: pointer; }
 .pill-switch input {
   appearance: none; width: 46px; height: 27px; margin: 0; flex-shrink: 0;
