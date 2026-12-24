@@ -24,6 +24,7 @@
   let albumsLoading = false; // a connected account has not sent its first album list
   const failedCovers = new Map();
   let saving = false;
+  let saveError = ""; // why the last save failed
   let generation = 0; // bumps whenever `saved` is replaced by a save/load, so stale reloads are dropped
 
   /* ---------------- Helpers ---------------- */
@@ -43,7 +44,7 @@
     let data = null;
     try { data = await r.json(); } catch (e) { /* empty or non-JSON body */ }
     if (!r.ok) {
-      const msg = data && (data.error || data.message || data.detail);
+      const msg = r.status >= 500 ? "Something went wrong. Try again." : data && (data.error || data.message || data.detail);
       throw new Error(typeof msg === "string" ? msg : `The frame answered ${r.status}.`);
     }
     return data;
@@ -239,6 +240,7 @@
     const d = changes();
     const count = Object.keys(d).length;
     const errs = validate();
+    if (!count) saveError = "";
     const seconds = Number($("interval").value);
     if (!errs.length) {
       const nearest = durationStops.reduce((best, stop) =>
@@ -256,10 +258,10 @@
     $("save").disabled = saving || !count || errs.length > 0;
     $("discard").disabled = saving || !count;
     const msg = $("saveMsg");
-    msg.classList.toggle("error", errs.length > 0 && count > 0);
+    msg.classList.toggle("error", !saving && count > 0 && (errs.length > 0 || !!saveError));
     if (saving) msg.textContent = "Saving…";
     else if (errs.length && count) msg.textContent = "Fix the highlighted field to save.";
-    else msg.textContent = "";
+    else msg.textContent = saveError;
     msg.hidden = !msg.textContent;
     announce();
   }
@@ -300,6 +302,7 @@
     const d = changes();
     if (!Object.keys(d).length || validate().length || saving) return;
     saving = true;
+    saveError = "";
     generation++;
     rail.inert = true;
     form.querySelectorAll(".fields").forEach((group) => { group.inert = true; });
@@ -316,10 +319,8 @@
       toast("Saved");
     } catch (err) {
       saving = false;
+      saveError = `Not saved. ${err.message || "The frame didn’t respond."}`;
       refresh();
-      const msg = $("saveMsg");
-      msg.textContent = `Couldn’t save: ${err.message || "the frame didn’t respond."}`;
-      msg.classList.add("error");
     } finally {
       rail.inert = false;
       form.querySelectorAll(".fields").forEach((group) => { group.inert = false; });
