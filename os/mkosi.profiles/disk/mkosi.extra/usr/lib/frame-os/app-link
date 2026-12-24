@@ -1,0 +1,17 @@
+#!/bin/sh
+# Select the newest valid app extension if no app is selected.
+# Runs in /var/lib. An incomplete import has a name that starts with a dot,
+# so the pattern does not match it.
+set -eu
+
+link=extensions/photo-frame-app.raw
+[ ! -e "$link" ] || exit 0
+
+newest=
+# The names sort by version.
+for file in extensions.d/photo-frame-app_*.raw; do
+    if systemd-dissect --validate "$file" > /dev/null; then newest=$file; fi
+done
+[ -n "$newest" ] || { echo "No valid app extension in /var/lib/extensions.d" >&2; exit 1; }
+ln -sfn "../$newest" "$link"
+echo "Selected ${newest##*/}"

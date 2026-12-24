@@ -9,7 +9,12 @@ ConditionPathExists=!/var/lib/extensions/photo-frame-app.raw
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/systemd/systemd-sysupdate --definitions=/usr/lib/frame-os/app update
+# Creates these directories in /var/lib. /var is empty at the first boot.
+StateDirectory=extensions extensions.d
+WorkingDirectory=/var/lib
+# If the import fails, app-link can still select an app that is in /var.
+ExecStart=-/usr/lib/systemd/systemd-sysupdate --definitions=/usr/lib/frame-os/app update
+ExecStart=/usr/lib/frame-os/app-link
 
 [Install]
 WantedBy=sysinit.target
