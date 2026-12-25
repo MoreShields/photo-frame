@@ -16,8 +16,8 @@
 body { margin: 0; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
 main, .mast { width: min(1280px, 90%); margin: 0 auto; }
 .mast { display: flex; align-items: center; padding: 1.4rem 0; border-bottom: 1px solid var(--line); }
-/* The pets sit on the header line. */
-.mark { align-self: flex-end; margin: -10px .25rem -.65rem 0; }
+/* The pets sit on the header line. The tallest image starts at the top of the page. */
+.mark { align-self: flex-end; margin: -11px .25rem -.65rem 0; }
 svg { width: 22px; height: 22px; }
 main { padding-bottom: 7rem; }
 .gallery { margin: clamp(2.3rem, 5vw, 5rem) 0 clamp(2.3rem, 5vw, 4.5rem); }
