@@ -52,13 +52,6 @@
           </div>
         </div>
       </details>
-      <div class="savebar" id="savebar" aria-live="polite">
-        <div class="savebar-inner">
-          <span class="save-msg" id="saveMsg">No changes</span>
-          <button class="btn icon" type="button" id="discard" aria-label="Discard changes" title="Discard changes" disabled>×</button>
-          <button class="btn primary" type="submit" id="save" disabled>Save changes</button>
-        </div>
-      </div>
     </form>
     <details class="settings-row" id="wifi">
       <summary><span>Wi-Fi</span><small id="wfState">Checking…</small></summary>
@@ -201,7 +194,7 @@
     </footer>
   </main>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="save-error" id="saveError" role="alert"></div>
 
   <script src="/static/js/confirm-dialog.js"></script>
   <script src="/static/js/settings.js"></script>

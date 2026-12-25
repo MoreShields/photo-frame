@@ -129,25 +129,22 @@ input[type=checkbox] { width: 20px; height: 20px; }
 .banner { margin-top: 1rem; }
 .banner, .error, .danger, .warn { color: var(--error); }
 .btn { border: 1px solid var(--line); border-radius: 100px; padding: .6rem 1.05rem; color: var(--ink); background: var(--paper); cursor: pointer; font-size: .9rem; }
-.btn.icon { flex: none; width: 44px; padding: 0 0 4px; font-size: 1.25rem; line-height: 1; }
 .btn.primary { color: var(--inverse); background: var(--accent); border-color: var(--accent); }
 .btn.danger { color: var(--error); }
 .btn.destructive { color: var(--paper); background: var(--error); border-color: var(--error); }
-.savebar { display: none; position: fixed; z-index: 2; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1rem); }
-.savebar.show { display: block; }
-.savebar-inner { display: flex; align-items: center; gap: .6rem; padding: .55rem; border: 1px solid var(--line); border-radius: 28px; background: var(--paper); box-shadow: 0 6px 30px #171d181c; }
-.save-msg { font-size: .85rem; line-height: 1.4; padding: 0 .4rem 0 .75rem; }
-.savebar .btn { flex: none; }
-.toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); padding: .6rem 1.2rem; border-radius: 30px; background: var(--ink); color: var(--paper); opacity: 0; pointer-events: none; }
-.toast.show { opacity: 1; }
+.save-error {
+  position: fixed; z-index: 2; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 1rem); padding: .75rem 1.25rem; border: 1px solid var(--line); border-radius: 28px;
+  color: var(--error); background: var(--paper); box-shadow: 0 6px 30px #171d181c;
+  font-size: .85rem; line-height: 1.4; text-align: center; text-wrap: balance;
+}
+.save-error:empty { display: none; }
 @media (max-width: 620px) {
   .album { flex-basis: 58vw; }
   .field.inline { flex-direction: row; align-items: center; justify-content: flex-start; }
   .gallery-head { margin-bottom: 1.1rem; }
   .album-actions { gap: .4rem; }
   .album-actions .btn { padding-inline: .75rem; }
-  .savebar-inner { flex-wrap: wrap; justify-content: center; }
-  .save-msg.error { flex: 1 0 100%; padding: .45rem .75rem .15rem; text-align: center; text-wrap: balance; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }

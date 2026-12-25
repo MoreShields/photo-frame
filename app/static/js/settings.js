@@ -4,6 +4,7 @@
  *   PATCH /api/settings ← any subset of {selectedAlbums, intervalSeconds, showCaptions, location}
  *                          location is a 5-digit US ZIP code; the frame resolves it to a place.
  * Album ids carry their source as a prefix ("fixture:…", "icloud:…"); names can repeat across sources.
+ * Each edit is saved automatically a moment after the owner makes it.
  * The iCloud connection panel can reload settings without discarding unsaved edits. */
 (function () {
   "use strict";
@@ -20,11 +21,12 @@
 
   let saved = null;   // last settings confirmed by the server
   let albums = [];
-  let renderedAlbums = null;
   let albumsLoading = false; // a connected account has not sent its first album list
   const failedCovers = new Map();
-  let saving = false;
-  let saveError = ""; // why the last save failed
+  const SAVE_DELAY = 600, RETRY_DELAY = 5000;
+  let saveTimer = 0;
+  let saving = null;    // promise of the save in progress
+  let zipError = null;  // {zip, message} of a ZIP code the frame could not find
   let generation = 0; // bumps whenever `saved` is replaced by a save/load, so stale reloads are dropped
 
   /* ---------------- Helpers ---------------- */
@@ -36,7 +38,8 @@
         method,
         cache: "no-store",
         headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
-        body: body ? JSON.stringify(body) : undefined
+        body: body ? JSON.stringify(body) : undefined,
+        keepalive: !!body // a save continues when the page closes
       });
     } catch (e) {
       throw new Error("The frame didn’t respond. Make sure this device is on the same Wi-Fi.");
@@ -44,8 +47,10 @@
     let data = null;
     try { data = await r.json(); } catch (e) { /* empty or non-JSON body */ }
     if (!r.ok) {
-      const msg = r.status >= 500 ? "Something went wrong. Try again." : data && (data.error || data.message || data.detail);
-      throw new Error(typeof msg === "string" ? msg : `The frame answered ${r.status}.`);
+      const msg = r.status >= 500 ? "Something went wrong." : data && (data.error || data.message || data.detail);
+      const err = new Error(typeof msg === "string" ? msg : `The frame answered ${r.status}.`);
+      err.status = r.status;
+      throw err;
     }
     return data;
   }
@@ -55,15 +60,6 @@
     if (cls) e.className = cls;
     if (text !== undefined) e.textContent = text;
     return e;
-  }
-
-  let toastTimer = 0;
-  function toast(msg) {
-    const t = $("toast");
-    t.textContent = msg;
-    t.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
   }
 
   const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
@@ -80,9 +76,6 @@
   function showLocation(loc) {
     $("locationSummary").textContent = loc ? loc.name : "Not set";
     $("location").value = loc ? loc.zip : "";
-    $("locationHelp").textContent = loc
-      ? `${loc.name} · ${zoneLabel(loc.timeZone)}`
-      : "Sets the clock, calendar and weather.";
   }
 
   const rail = $("albums");
@@ -150,7 +143,6 @@
     }
     if (!albums.length) items.append(el("p", "empty", emptyText()));
     rail.replaceChildren(items);
-    renderedAlbums = albums;
     rail.scrollLeft = scroll;
     for (const input of rail.querySelectorAll("input")) {
       if (input.value === focused) input.focus({ preventScroll: true });
@@ -172,11 +164,7 @@
   window.setInterval(retryMissingCovers, 4000);
 
   function fill(s) {
-    if (!renderedAlbums || !sameAlbums(renderedAlbums, albums)) {
-      renderAlbums(s.selectedAlbums);
-    } else {
-      for (const input of rail.querySelectorAll("input")) input.checked = s.selectedAlbums.includes(input.value);
-    }
+    renderAlbums(s.selectedAlbums);
     $("interval").value = s.intervalSeconds;
     $("captions").checked = !!s.showCaptions;
     showLocation(s.location);
@@ -211,13 +199,21 @@
     };
   }
 
-  function changes() {
+  // Fields that differ from the saved settings, or from the ones in `sent`.
+  function changes(sent) {
     if (!saved) return {};
     const c = current(), d = {};
-    if (!sameSet(c.selectedAlbums, saved.selectedAlbums.concat(saved.hiddenSelected))) d.selectedAlbums = c.selectedAlbums;
-    if (c.intervalSeconds !== saved.intervalSeconds) d.intervalSeconds = c.intervalSeconds;
-    if (c.showCaptions !== saved.showCaptions) d.showCaptions = c.showCaptions;
-    if (c.location !== (saved.location ? saved.location.zip : "")) d.location = c.location;
+    const was = {
+      selectedAlbums: saved.selectedAlbums.concat(saved.hiddenSelected),
+      intervalSeconds: saved.intervalSeconds,
+      showCaptions: saved.showCaptions,
+      location: saved.location ? saved.location.zip : "",
+      ...sent
+    };
+    if (!sameSet(c.selectedAlbums, was.selectedAlbums)) d.selectedAlbums = c.selectedAlbums;
+    for (const key of ["intervalSeconds", "showCaptions", "location"]) {
+      if (c[key] !== was[key]) d[key] = c[key];
+    }
     return d;
   }
 
@@ -228,21 +224,19 @@
     const badInterval = iv.value === "" || !Number.isInteger(n) || n < MIN_INTERVAL || n > MAX_INTERVAL;
     iv.setAttribute("aria-invalid", String(badInterval));
     $("intervalHelp").hidden = !badInterval;
-    if (badInterval) errs.push("interval");
+    if (badInterval) errs.push("intervalSeconds");
     const zip = $("location").value.trim();
-    const badZip = zip !== "" && !/^[0-9]{5}$/.test(zip);
+    if (zipError && zipError.zip !== zip) zipError = null;
+    const badZip = !!zipError || (zip !== "" && !/^[0-9]{5}$/.test(zip));
     $("location").setAttribute("aria-invalid", String(badZip));
     if (badZip) errs.push("location");
     return errs;
   }
 
   function refresh() {
-    const d = changes();
-    const count = Object.keys(d).length;
     const errs = validate();
-    if (!count) saveError = "";
     const seconds = Number($("interval").value);
-    if (!errs.length) {
+    if (!errs.includes("intervalSeconds")) {
       const nearest = durationStops.reduce((best, stop) =>
         Math.abs(stop - seconds) < Math.abs(best - seconds) ? stop : best);
       slider.value = durationStops.indexOf(nearest);
@@ -251,18 +245,12 @@
     }
     const boxes = [...rail.querySelectorAll("input")];
     $("albumActions").hidden = !boxes.length;
-    $("selectAll").disabled = saving || boxes.every((box) => box.checked);
-    $("clearAll").disabled = saving || !boxes.some((box) => box.checked);
-    const bar = $("savebar");
-    bar.classList.toggle("show", count > 0 || saving);
-    $("save").disabled = saving || !count || errs.length > 0;
-    $("discard").disabled = saving || !count;
-    const msg = $("saveMsg");
-    msg.classList.toggle("error", !saving && count > 0 && (errs.length > 0 || !!saveError));
-    if (saving) msg.textContent = "Saving…";
-    else if (errs.length && count) msg.textContent = "Fix the highlighted field to save.";
-    else msg.textContent = saveError;
-    msg.hidden = !msg.textContent;
+    $("selectAll").disabled = boxes.every((box) => box.checked);
+    $("clearAll").disabled = !boxes.some((box) => box.checked);
+    const loc = saved && saved.location;
+    $("locationHelp").classList.toggle("error", !!zipError);
+    $("locationHelp").textContent = zipError ? zipError.message
+      : loc ? `${loc.name} · ${zoneLabel(loc.timeZone)}` : "Sets the clock, calendar and weather.";
     announce();
   }
 
@@ -280,117 +268,138 @@
     document.dispatchEvent(new CustomEvent("frame:settings", { detail }));
   }
 
-  form.addEventListener("change", refresh);
+  function edited() {
+    refresh();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, SAVE_DELAY);
+  }
+
+  form.addEventListener("change", edited);
   // The ZIP code field keeps only digits.
   $("location").addEventListener("input", (e) => {
     const digits = e.target.value.replace(/[^0-9]/g, "").slice(0, 5);
     if (digits !== e.target.value) e.target.value = digits;
   });
-  form.addEventListener("input", refresh);
-
-  $("discard").addEventListener("click", () => { if (saved) fill(saved); });
+  form.addEventListener("input", edited);
 
   function setAllAlbums(checked) {
     for (const input of rail.querySelectorAll("input")) input.checked = checked;
-    refresh();
+    edited();
   }
   $("selectAll").addEventListener("click", () => setAllAlbums(true));
   $("clearAll").addEventListener("click", () => setAllAlbums(false));
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  /* ---------------- Automatic save ---------------- */
+
+  function unsaved() {
     const d = changes();
-    if (!Object.keys(d).length || validate().length || saving) return;
-    saving = true;
-    saveError = "";
-    generation++;
-    rail.inert = true;
-    form.querySelectorAll(".fields").forEach((group) => { group.inert = true; });
-    $("save").classList.add("busy");
-    refresh();
-    try {
-      const res = await api("PATCH", d);
-      // Prefer the server's view; fall back to re-reading if PATCH returns nothing useful.
-      const next = res && Array.isArray(res.albums) ? res : await api("GET");
-      saved = normalize(next);
-      albums = saved.albums;
-      saving = false;
-      fill(saved);
-      toast("Saved");
-    } catch (err) {
-      saving = false;
-      saveError = `Not saved. ${err.message || "The frame didn’t respond."}`;
-      refresh();
-    } finally {
-      rail.inert = false;
-      form.querySelectorAll(".fields").forEach((group) => { group.inert = false; });
-      $("save").classList.remove("busy");
+    for (const key of validate()) delete d[key];
+    return d;
+  }
+
+  function save() {
+    clearTimeout(saveTimer);
+    if (!saved) return Promise.resolve();
+    if (!saving) saving = saveAll().finally(() => { saving = null; });
+    return saving;
+  }
+
+  async function saveAll() {
+    for (;;) {
+      const { location, ...rest } = unsaved();
+      // The frame looks up the ZIP code, which can fail, so it goes in its own request.
+      const sent = Object.keys(rest).length ? rest : location === undefined ? null : { location };
+      if (!sent) break;
+      generation++;
+      try {
+        adopt(normalize(await api("PATCH", sent)), sent);
+      } catch (err) {
+        if ("location" in sent && err.status === 400) {
+          zipError = { zip: location, message: err.message };
+          refresh();
+          continue;
+        }
+        $("saveError").textContent = `Not saved yet. ${err.message}`;
+        saveTimer = setTimeout(save, RETRY_DELAY);
+        return;
+      }
     }
-  });
+    $("saveError").textContent = "";
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
   let closing = false;
   $("closeSettings").addEventListener("click", async (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (saving) return;
-    if (Object.keys(changes()).length && !(await window.confirmDialog({
-      title: "Discard unsaved changes?",
-      message: "Your changes on this page are not saved. The frame keeps its current settings.",
-      action: "Discard changes",
-      cancel: "Keep editing",
-    }))) return;
+    if (closing) return;
     closing = true;
+    await save();
+    if (Object.keys(unsaved()).length && !(await window.confirmDialog({
+      title: "Close without saving?",
+      message: "The frame didn’t save your last change.",
+      action: "Close",
+      cancel: "Stay here",
+    }))) {
+      closing = false;
+      return;
+    }
     window.location.replace("/");
   });
   window.addEventListener("pageshow", () => { closing = false; });
-  window.addEventListener("beforeunload", (e) => {
-    if (closing) return;
-    if (Object.keys(changes()).length) { e.preventDefault(); e.returnValue = ""; }
-  });
 
   /* ---------------- Background refresh ---------------- */
 
   const sameAlbums = (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.name === b[i].name);
 
+  // Show new settings from the server and keep the edits that are not in them.
+  // `sent` holds the edits that this answer saved.
+  function adopt(next, sent) {
+    const pending = changes(sent);
+    const c = current();
+    const focused = document.activeElement;
+    const albumsChanged = !sameAlbums(albums, next.albums);
+
+    saved = next;
+    albums = next.albums;
+
+    const ids = albums.map((a) => a.id);
+    const shown = [...form.querySelectorAll('input[name="album"]')].map((i) => i.value);
+    const checked = [...form.querySelectorAll('input[name="album"]:checked')].map((i) => i.value);
+    let sel;
+    if ("selectedAlbums" in pending) {
+      // Keep the owner's ticks; an album that just appeared takes its saved state.
+      sel = c.selectedAlbums.filter((id) => ids.includes(id))
+        .concat(next.selectedAlbums.filter((id) => !shown.includes(id) && !c.selectedAlbums.includes(id)));
+    } else {
+      sel = next.selectedAlbums;
+    }
+    if (albumsChanged || !sameSet(sel, checked)) renderAlbums(sel);
+
+    if (!("intervalSeconds" in pending) && focused !== $("interval") && Number($("interval").value) !== next.intervalSeconds) {
+      $("interval").value = next.intervalSeconds;
+    }
+    if (!("showCaptions" in pending)) $("captions").checked = next.showCaptions;
+    if (!("location" in pending) && (focused !== $("location") || (sent && "location" in sent))) showLocation(next.location);
+    refresh();
+    return albumsChanged;
+  }
+
   // Re-read settings (e.g. after iCloud lists new albums) and apply only the fields the owner
   // hasn't touched, so polling never throws away an unsaved edit or yanks a field being typed in.
   let reloading = null;
   function reload() {
-    if (!saved || saving) return Promise.resolve(false);
+    if (!saved) return Promise.resolve(false);
+    if (saving) return saving.then(reload);
     if (reloading) return reloading;
     reloading = (async () => {
       const gen = generation;
       let next;
       try { next = normalize(await api("GET")); } catch (e) { return false; }
       if (saving || !saved || gen !== generation) return false;
-      const pending = changes();
-      const c = current();
-      const focused = document.activeElement;
-      const albumsChanged = !sameAlbums(albums, next.albums);
-
-      saved = next;
-      albums = next.albums;
-
-      const ids = albums.map((a) => a.id);
-      const shown = [...form.querySelectorAll('input[name="album"]')].map((i) => i.value);
-      const checked = [...form.querySelectorAll('input[name="album"]:checked')].map((i) => i.value);
-      let sel;
-      if ("selectedAlbums" in pending) {
-        // Keep the owner's ticks; an album that just appeared takes its saved state.
-        sel = c.selectedAlbums.filter((id) => ids.includes(id))
-          .concat(next.selectedAlbums.filter((id) => !shown.includes(id) && !c.selectedAlbums.includes(id)));
-      } else {
-        sel = next.selectedAlbums;
-      }
-      if (albumsChanged || !sameSet(sel, checked)) renderAlbums(sel);
-
-      if (!("intervalSeconds" in pending) && focused !== $("interval") && Number($("interval").value) !== next.intervalSeconds) {
-        $("interval").value = next.intervalSeconds;
-      }
-      if (!("showCaptions" in pending)) $("captions").checked = next.showCaptions;
-      if (!("location" in pending) && focused !== $("location")) showLocation(next.location);
-      refresh();
-      return albumsChanged;
+      return adopt(next);
     })().finally(() => { reloading = null; });
     return reloading;
   }
