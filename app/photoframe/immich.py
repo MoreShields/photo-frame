@@ -57,7 +57,9 @@ class ImmichClient:
     def request(self, path, payload=None, image=False, limit=8*MIB):
         data = json.dumps(payload).encode() if payload is not None else None
         req = Request(self.url + "/api/" + path, data=data,
-                      headers={"x-api-key": self.key, "Content-Type": "application/json"})
+                      headers={"x-api-key": self.key, "Content-Type": "application/json",
+                               # Cloudflare refuses the default Python client name.
+                               "User-Agent": "photo-frame"})
         try:
             with self.opener.open(req, timeout=12) as response:
                 raw = response.read(limit + 1)

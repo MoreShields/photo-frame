@@ -41,6 +41,7 @@ class StandIn(BaseHTTPRequestHandler):
     def do_GET(self):
         db = self.server
         db.requests.append(self.path)
+        db.agents.add(self.headers.get("User-Agent"))
         if self.headers.get("x-api-key") != KEY or db.denied:
             return self.send(401, {"message": KEY})  # never forward upstream errors
         if db.redirect:
@@ -63,6 +64,7 @@ class StandIn(BaseHTTPRequestHandler):
 
     def do_POST(self):
         db = self.server
+        db.agents.add(self.headers.get("User-Agent"))
         if self.path != "/api/search/metadata" or self.headers.get("x-api-key") != KEY:
             return self.send(403, {})
         query = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -84,7 +86,7 @@ class ImmichTests(TempDirTestCase):
     def setUp(self):
         super().setUp()
         self.db = ThreadingHTTPServer(("127.0.0.1", 0), StandIn)
-        self.db.requests, self.db.queries = [], []
+        self.db.requests, self.db.queries, self.db.agents = [], [], set()
         self.db.outage = self.db.denied = self.db.fail_page = self.db.redirect = False
         self.db.albums = {A: [photo(P, 1)], B: [photo(P, 1), photo(Q, 3)]}
         self.db.block = threading.Event()
@@ -201,6 +203,13 @@ class ImmichTests(TempDirTestCase):
         self.provider.wake.set()
         self.eventually(lambda: self.provider.status()["state"] == "offline")
         self.assertEqual(shown(), {starter["url"], album_photo})
+
+    def test_requests_name_the_frame_app(self):
+        # Cloudflare refuses the default Python client name.
+        self.connect()
+        self.select(self.b)
+        self.eventually(lambda: self.db.queries and self.slide())
+        self.assertEqual(self.db.agents, {"photo-frame"})
 
     def test_offline_restart_and_revocation(self):
         self.connect()
